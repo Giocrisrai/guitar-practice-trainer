@@ -137,6 +137,7 @@ class StreamSimulado:
         tamano_bloque: int,
         frecuencia_muestreo: int,
         esperar: Callable[[float], object] | None = None,
+        reloj: Callable[[], float] = time.monotonic,
     ) -> None:
         if tamano_bloque < 1:
             raise ValueError(
@@ -168,6 +169,10 @@ class StreamSimulado:
         # linea. Es el mismo reparto que el `reloj` de `SesionCarril`, que tambien
         # se inyecta para que las pruebas lo muevan a mano.
         self._esperar = self._parar.wait if esperar is None else esperar
+        # El reloj tambien se inyecta: con la espera lenta y el reloj de pared, la
+        # prueba seguia midiendo si la maquina le daba CPU al hilo, y en el runner de
+        # macOS fallaba de vez en cuando con el lazo bueno.
+        self._reloj = reloj
 
     # No hay `muestras_entregadas` ni `audio_agotado`, y estuvieron: quien
     # necesita saber cuanto audio ha entrado mira `CapturaAudio.total_capturado`,
@@ -236,10 +241,10 @@ class StreamSimulado:
         para eso.
         """
         periodo = self._tamano_bloque / self._frecuencia_muestreo
-        inicio = time.monotonic()
+        inicio = self._reloj()
         entregados = 0
         while not self._parar.is_set():
-            debidos = int((time.monotonic() - inicio) / periodo)
+            debidos = int((self._reloj() - inicio) / periodo)
             while entregados < debidos:
                 self._callback(
                     self._siguiente_bloque(), self._tamano_bloque, None, SIN_AVISOS
@@ -247,7 +252,7 @@ class StreamSimulado:
                 entregados += 1
                 if self._parar.is_set():
                     return
-            espera = inicio + (entregados + 1) * periodo - time.monotonic()
+            espera = inicio + (entregados + 1) * periodo - self._reloj()
             if espera > 0.0:
                 self._esperar(espera)
 
