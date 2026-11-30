@@ -42,7 +42,9 @@ def _esperar_al_servidor(puerto: int, limite_espera: float = 15.0) -> bool:
     return False
 
 
-def construir_aplicacion(ruta_config: Path | None = None) -> tuple[FastAPI, Sesion]:
+def construir_aplicacion(
+    ruta_config: Path | None = None, ruta_historial: Path | None = None
+) -> tuple[FastAPI, Sesion]:
     """Crea la sesión y la aplicación.
 
     No falla si el cable no está conectado: el servidor levanta igual y la interfaz
@@ -59,12 +61,9 @@ def construir_aplicacion(ruta_config: Path | None = None) -> tuple[FastAPI, Sesi
             print(f"  {diagnostico.accion}")
 
     practica = SesionPractica(sesion)
-    # Aqui SI se pide guardar el historial: este es el programa de verdad, y el
-    # unico sitio del repositorio que escribe en el archivo del usuario. Ver
-    # `crear_app`, que explica por que guardar hay que pedirlo.
-    app = crear_app(
-        sesion, RUTA_INTERFAZ, practica, ruta_historial=RUTA_DEL_HISTORIAL
-    )
+    # Sin ruta no se guarda nada: «el historial dura lo que dure el servidor» es
+    # decision del usuario (spec 2026-10-23). Se activa con --guardar-historial.
+    app = crear_app(sesion, RUTA_INTERFAZ, practica, ruta_historial=ruta_historial)
     app.state.ruta_config = ruta
     return app, sesion
 
@@ -78,6 +77,11 @@ def main(argv: list[str] | None = None) -> int:
     analizador.add_argument(
         "--sin-navegador", action="store_true", help="No abrir el navegador al arrancar"
     )
+    analizador.add_argument(
+        "--guardar-historial",
+        action="store_true",
+        help="Guarda las pasadas en historial.json (por defecto no se escribe nada)",
+    )
     argumentos = analizador.parse_args(argv)
 
     if not RUTA_INTERFAZ.exists():
@@ -87,7 +91,9 @@ def main(argv: list[str] | None = None) -> int:
 
     import uvicorn
 
-    app, sesion = construir_aplicacion()
+    app, sesion = construir_aplicacion(
+        ruta_historial=RUTA_DEL_HISTORIAL if argumentos.guardar_historial else None
+    )
     direccion = f"http://127.0.0.1:{argumentos.puerto}"
 
     if not argumentos.sin_navegador:
@@ -107,6 +113,8 @@ def main(argv: list[str] | None = None) -> int:
         uvicorn.run(app, host="127.0.0.1", port=argumentos.puerto, log_level="warning")
     finally:
         app.state.practica.detener()
+        if app.state.escritor_del_historial is not None:
+            app.state.escritor_del_historial.detener()
         sesion.detener()
     return 0
 

@@ -58,12 +58,9 @@ medido: no hay formato de archivo que versionar, ni escritura atómica, ni una
 sola prueba que toque el disco. **El día que se quiera recordar entre días, esta
 clase es el único sitio que cambia.**»
 
-Comprobado de dónde viene esa decisión, porque **revertir una decisión del
-usuario en silencio sería inadmisible**: es el objetivo 5 de la spec de la etapa
-3 («El historial dura lo que dure el servidor. Nada se escribe en disco. "Lo
-fallas 4 de 5 veces" cuenta las pasadas de hoy»). Es una decisión **de alcance
-de aquella etapa**, con su sucesor previsto por escrito, no una prohibición
-permanente. Así que esta etapa la continúa en vez de contradecirla.
+**Es una decisión del usuario**: punto 5 de «Decisiones del usuario, tomadas en el
+brainstorming» de la spec 2026-10-23. Esta etapa no la revierte: guardar en disco
+queda apagado salvo que se arranque con `--guardar-historial`.
 
 **Lo que cambia en este diseño:** el §4.3 no engancha en un sitio nuevo, engancha
 en `HistorialDeEstudio.anotar`, que es el sitio que el repositorio ya nombró. Y
@@ -424,12 +421,7 @@ terminal sin abrir el navegador.
 | La propuesta de tramo sobre `peores_compases` (§4.5) | **falta** |
 | La pantalla (§4.7) | **falta** |
 
-Y una decisión de seguridad que el diseño no previó: **guardar hay que pedirlo.**
-`crear_app(ruta_historial=None)` no construye escritor, así que ninguna prueba
-escribe en el `historial.json` del usuario; solo `servidor/arranque.py` —el
-programa de verdad— pasa la ruta. Hay una prueba con `ast` que vigila que siga
-pasándola, porque si alguien la quitara el programa dejaría de recordar y nada
-más chirriaría.
+**Guardar hay que pedirlo:** `uv run guitarra --guardar-historial`.
 
 Fuera: audio grabado, entrenamiento de oído, efectos, nube, cuentas, exportar a
 otro formato.

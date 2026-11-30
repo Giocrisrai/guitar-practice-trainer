@@ -1382,11 +1382,9 @@ PASADAS_BUENAS_PARA_SUBIR = 2
 class HistorialDeEstudio:
     """Las pasadas de esta sesion. En memoria: al apagar el servidor se olvida.
 
-    Era la decision de alcance de la etapa 3 -su objetivo 5: «el historial dura
-    lo que dure el servidor»- y el precio estaba medido: no hay formato de
-    archivo que versionar, ni escritura atomica, ni una sola prueba que toque el
-    disco. Esta clase decia ser «el unico sitio que cambia el dia que se quiera
-    recordar entre dias», y la etapa 4a es ese dia: lo que cambio es `al_anotar`.
+    Es la decision del usuario (spec 2026-10-23, punto 5) y sigue siendo el
+    comportamiento por omision. Guardar en disco es opcional y hay que pedirlo
+    (`--guardar-historial`); lo unico que hace falta aqui es `al_anotar`.
 
     **ESTA CLASE SIGUE SIN TOCAR EL DISCO, Y ESO ES A PROPOSITO.** `al_anotar` es
     una costura: recibe cada informe cerrado y quien la pone decide que hacer con

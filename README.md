@@ -1020,6 +1020,8 @@ decía **«100,0 % limpio»**.
 propia aritmética —solo compara pasadas del mismo tramo al mismo tempo, y una
 diferencia por debajo del ruido no se nombra— y está en el diseño sin construir.
 
+Solo hay algo que ver si arrancas con `uv run guitarra --guardar-historial`.
+
 El archivo es `historial.json` y está en `.gitignore`: es tuyo, es un registro de
 tus propios fallos, y se puede abrir con un editor. Si el programa alguna vez no
 lo entiende, lo **aparta** en `historial.json.roto` en vez de borrarlo.
@@ -1146,10 +1148,8 @@ borrarse—; el enganche al cierre de cada vuelta, con su cola y su hilo
 `GET /api/historial`. **Falta:** la medida de progreso, la propuesta de tramo y
 la pantalla.
 
-**Guardar hay que pedirlo**, y eso es deliberado: `crear_app` sin
-`ruta_historial` no construye escritor ninguno, así que ninguna prueba escribe
-en tu `historial.json`. Solo `servidor/arranque.py` —el programa de verdad— pasa
-la ruta, y hay una prueba que vigila que siga pasándola.
+**Guardar está apagado por defecto.** Se activa con
+`uv run guitarra --guardar-historial`; sin eso no se escribe nada en disco.
 
 **El diseño lo escribió Claude sin conversación previa**, porque se pidió avanzar
 en un momento en que no se podía discutir. Lleva siete decisiones marcadas como

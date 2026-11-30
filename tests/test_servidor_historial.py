@@ -149,13 +149,11 @@ def test_el_oyente_no_escribe_encola(escritor):
 
 def test_lo_encolado_llega_al_disco_con_la_pieza_y_el_plan(escritor):
     """El informe trae los compases; la pieza, el plan y el reloj los pone esto."""
-    escritor.oyente_de(pieza(), PlanDePasada(primer_compas=3, ultimo_compas=7))(
-        informe()
-    )
+    escritor.oyente_de(pieza(), PLAN)(informe())
     assert escritor.vaciar()
     guardada = cargar(escritor.ruta).pasadas[0]
     assert guardada.nombre_de_la_pieza == "Dos notas"
-    assert guardada.tramo == (3, 7)
+    assert guardada.tramo == (1, 1)
     assert guardada.instante == AHORA
 
 
@@ -321,32 +319,25 @@ def test_con_ruta_la_app_arranca_el_escritor(tmp_path):
         app.state.escritor_del_historial.detener()
 
 
-def test_el_arranque_de_verdad_si_pide_guardar():
-    """El unico sitio del repositorio que escribe en el archivo del usuario.
-
-    Se afirma leyendo el codigo y no corriendo el servidor -que abriria audio-:
-    lo que importa es que `arranque.py` pase la ruta, porque si algun dia alguien
-    la quita, el programa dejaria de recordar y nada chirriaria.
-    """
-    import ast
-    import inspect
-
+@pytest.mark.parametrize(("banderas", "guarda"), [([], False), (["--guardar-historial"], True)])
+def test_el_arranque_solo_guarda_si_se_pide(monkeypatch, banderas, guarda):
+    """En memoria por omision es decision del usuario (spec 2026-10-23, punto 5)."""
     import servidor.arranque as arranque
 
-    arbol = ast.parse(inspect.getsource(arranque))
-    llamadas = [
-        n
-        for n in ast.walk(arbol)
-        if isinstance(n, ast.Call)
-        and isinstance(n.func, ast.Name)
-        and n.func.id == "crear_app"
-    ]
-    assert llamadas, "arranque.py ya no llama a crear_app"
-    claves = {k.arg for llamada in llamadas for k in llamada.keywords}
-    assert "ruta_historial" in claves, (
-        "arranque.py dejo de pedir guardar el historial: el programa ya no "
-        "recordaria nada entre dias y ninguna otra prueba lo notaria"
-    )
+    class Parar(Exception):
+        pass
+
+    vistas = []
+
+    def espia(ruta_config=None, ruta_historial=None):
+        vistas.append(ruta_historial)
+        raise Parar
+
+    monkeypatch.setattr(arranque, "construir_aplicacion", espia)
+    monkeypatch.setattr(arranque, "RUTA_INTERFAZ", Path(__file__))
+    with pytest.raises(Parar):
+        arranque.main(["--sin-navegador", *banderas])
+    assert (vistas[0] is not None) is guarda
 
 
 def test_una_vuelta_del_carril_acaba_en_el_disco(tmp_path):
@@ -445,3 +436,32 @@ def test_cambiar_de_plan_guarda_el_tramo_nuevo_y_no_el_viejo(tmp_path):
         sesion_carril.detener()
         escritor.detener()
         sesion.detener()
+
+
+def test_cambiar_el_plan_a_mitad_guarda_el_tramo_que_se_cierra(tmp_path):
+    """El oyente nace con el plan de `iniciar`; el tramo no puede salir de el."""
+    from servidor.piezas import SesionCarril
+    from tests.test_sesion_carril import (
+        RelojFalso,
+        SesionAudioFalsa,
+        avanzar_mirando,
+        pieza_de,
+    )
+
+    escritor = EscritorDelHistorial(ruta=tmp_path / "historial.json", reloj=lambda: AHORA)
+    escritor.arrancar()
+    reloj = RelojFalso()
+    carril = SesionCarril(SesionAudioFalsa(), reloj=reloj, escritor_del_historial=escritor)
+    base = dict(en_bucle=True, compases_de_cuenta_atras=0)
+    try:
+        carril.iniciar(
+            pieza_de(list(range(40, 48))),
+            PlanDePasada(primer_compas=1, ultimo_compas=1, **base),
+        )
+        carril.cambiar_plan(PlanDePasada(primer_compas=2, ultimo_compas=2, **base))
+        avanzar_mirando(carril, reloj, 10.0)
+        assert escritor.vaciar()
+        assert cargar(escritor.ruta).pasadas[-1].tramo == (2, 2)
+    finally:
+        carril.detener()
+        escritor.detener()

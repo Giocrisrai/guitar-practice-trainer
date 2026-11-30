@@ -191,15 +191,13 @@ class RegistroDePasada:
     ) -> RegistroDePasada:
         """Anota lo que el informe ya calculo. No mide nada nuevo.
 
-        El tramo sale del plan y no del informe porque `ultimo_compas` a None es
-        «hasta el final» y el informe ya trae los compases resueltos: el ultimo
-        que anoto es el ultimo del tramo.
+        El tramo sale de los compases del INFORME: el plan puede haber cambiado a
+        mitad de pasada y ya no ser el de la vuelta que se cierra. El plan solo
+        vale cuando el informe no trae ni un compas.
         """
         numeros = [c.numero for c in informe.compases]
-        primero = plan.primer_compas
-        ultimo = plan.ultimo_compas if plan.ultimo_compas is not None else (
-            max(numeros) if numeros else primero
-        )
+        primero = min(numeros, default=plan.primer_compas)
+        ultimo = max(numeros, default=plan.ultimo_compas or primero)
         return cls(
             instante=instante,
             nombre_de_la_pieza=pieza.nombre,

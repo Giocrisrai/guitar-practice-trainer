@@ -91,7 +91,10 @@ def registro(
         plan=PlanDePasada(
             primer_compas=tramo[0], ultimo_compas=tramo[1], factor_tempo=factor_tempo
         ),
-        informe=informe(compas(tramo[0], limpias=limpias), factor_tempo=factor_tempo),
+        informe=informe(
+            *(compas(n, limpias=limpias) for n in range(tramo[0], tramo[1] + 1)),
+            factor_tempo=factor_tempo,
+        ),
     )
 
 
