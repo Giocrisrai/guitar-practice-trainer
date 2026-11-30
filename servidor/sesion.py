@@ -518,8 +518,8 @@ class Sesion:
         **ESPERAR UN INTERVALO NO ES CORRER A UN INTERVALO, Y ESTABA MEDIDO.** El
         hilo pedía `plazo = self._esperar_el_cuadro(plazo)` en cada vuelta, y en un
         MacBook M1 `Event.wait(0,021)` tarda unos 27 ms: macOS agrupa los
-        temporizadores y nunca despierta antes de lo pedido, así que cada vuelta
-        pagaba su retraso Y el de todas las anteriores. Analizar la ventana cuesta
+        temporizadores y nunca despierta antes de lo pedido, así que el retraso de
+        cada vuelta no se recuperaba nunca. Analizar la ventana cuesta
         0,15 ms, de modo que el trabajo no era la causa.
 
         Medido sobre el gemelo PERFECTO rasgueando los ocho acordes abiertos, el
@@ -533,17 +533,9 @@ class Sesion:
         seguidor: ese sesgo entero era la cadencia del hilo. La mediana baja de
         +80,5 a +29 ms y la cadencia efectiva de 26,25 a 21,05.
 
-        **LO QUE EL ARREGLO NO ARREGLA, Y HAY QUE LEERLO ANTES DE CELEBRARLO.**
-        Repetida cuatro veces, la pasada da 0, 2, 2 y 0 acordes «tarde»: el sesgo
-        se fue, el borde no. Un rasgueo gasta hasta 76 ms de los 80 en latencia
-        honesta del detector -`DetectorAtaques` necesita un salto de 6 dB sobre el
-        nivel de referencia, y ese salto tarda más cuando el acorde anterior sigue
-        sonando-, así que la ventana no tiene sitio para un acorde ni con el reloj
-        perfecto: los 11 ms de tembleque que queda del tiempo real bastan para
-        pasarse. Eso YA NO es un defecto de este módulo, es la pregunta de diseño
-        de si 80 ms es la ventana correcta para un gesto que cuesta 76, y está
-        pendiente de decidir. Lo que este arreglo compra es que la pregunta se
-        pueda hacer sin un error de reloj encima.
+        **LO QUE NO ARREGLA.** La tercera fila es una pasada de cuatro: dieron 0,
+        2, 2 y 0 acordes «tarde». Los +73 coinciden con un segundo ataque espurio
+        del detector 63 ms despues del bueno (ver el README), no con el reloj.
 
         Lo que hace: el plazo no se recalcula desde «ahora» sino que se ACUMULA, de
         forma que una vuelta lenta la recupera la siguiente en vez de arrastrarla.

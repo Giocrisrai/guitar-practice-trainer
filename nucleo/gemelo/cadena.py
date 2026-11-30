@@ -97,9 +97,8 @@ from nucleo.piezas.seguimiento import NotaTocada
 # ETAPA: la cadencia es correcta, pero el tiempo real sigue temblando unos 11 ms
 # sobre esta cadena, asi que **los numeros de aqui siguen siendo el suelo de la
 # cadena real, no su valor**. Repetida cuatro veces, la pasada completa da 0, 2, 2
-# y 0 acordes «tarde» -el sesgo se fue, el borde no-, porque un rasgueo gasta
-# hasta 76 ms de los 80 de la ventana en latencia honesta del detector. Si eso es
-# un problema de la VENTANA y no del reloj es una decision de diseño pendiente.
+# y 0 acordes «tarde» -el sesgo se fue, el borde no-, y lo que
+# queda coincide con un segundo ataque espurio del detector (ver el README).
 # Lo que este modulo verifica es la cadena a su cadencia nominal; quien quiera la
 # de pared tiene que pasar por el dispositivo simulado
 # (`nucleo.gemelo.dispositivo`).

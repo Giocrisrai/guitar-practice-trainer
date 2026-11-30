@@ -907,8 +907,8 @@ publicaba como +498,8 ms sin que nada chirriara.
 **Lo fueron, por un defecto que ya está arreglado.** El hilo de análisis del
 servidor no corría a los 21 ms que declara su constante, sino a unos 30 (mediana
 29,91 ms sobre 133 cuadros seguidos): esperaba con `Event.wait(0,021)` y en este
-equipo esa espera tarda 27 ms —macOS agrupa los temporizadores—, así que cada
-vuelta pagaba su retraso y el de todas las anteriores. No era el trabajo:
+equipo esa espera tarda 27 ms —macOS agrupa los temporizadores—, así que el
+retraso de cada vuelta no se recuperaba nunca. No era el trabajo:
 analizar la ventana cuesta 0,15 ms.
 
 Ahora espera con **plazo acumulado** (`Sesion._esperar_el_cuadro`, que lleva la
@@ -924,39 +924,21 @@ Lo que queda, y hay que leerlo antes de citar un milisegundo de esta etapa: la
 cadencia es correcta, pero el tiempo real sigue temblando unos 11 ms sobre la
 cadena directa, así que **los números de la cadena siguen siendo el suelo de la
 cadena real, no su valor**. Y el borde no se fue con el sesgo: repetida cuatro
-veces, la pasada completa da 0, 2, 2 y 0 acordes «tarde». La causa de eso es
-otra y está medida —ver la sección siguiente—.
+veces, la pasada completa da 0, 2, 2 y 0 acordes «tarde». La causa probable está en la
+sección siguiente.
 
-### El detector marca los ataques tarde, y eso lo paga el alumno
+### El «tarde» de un toque perfecto: ataques repetidos y ataques que faltan
 
-`DetectorAtaques` firma el ataque en el cuadro donde el nivel supera la
-referencia reciente por 6 dB, y ese cuadro llega **después** de que la cuerda
-empezara a sonar: cuanto más alto esté lo que ya suena —una nota que no se ha
-apagado, las cuerdas vecinas de un acorde—, más tarda la subida en despegarse de
-la mediana. Medido sobre el gemelo **perfecto**, que toca en el instante escrito,
-así que todo retraso es del detector:
+Comparando los ataques de `DetectorAtaques` con el instante real del gemelo
+**perfecto**: el primero llega entre 2 y 38 ms después de cada nota de la escala, y
+a 10 ms de los cambios de acorde. Pero 63 ms más tarde hay un **segundo ataque
+espurio** en casi todos los acordes y en una nota de la escala, y otra nota de la
+escala se queda **sin ataque**. Los desfases grandes del carril (+73 en los acordes,
++65 y +89 en la escala) coinciden con esos casos. No está arreglado: tocar el
+detector pide grabaciones reales.
 
-```
-escala de ocho notas sueltas   0  21  21  42  21  84  21   0   ms
-ocho acordes abiertos          0   0  63   0  63   0  63  ...  ms
-```
-
-Contra la ventana de acierto de 80 ms, los 84 ms de la escala son el borde
-entero: ésa es la nota que el carril firma a +89 ms y marca «tarde» sin que nadie
-haya tocado mal. **Y el peor caso está en una nota suelta, no en un acorde**, que
-es lo contrario de lo que parecía al ver fallar los acordes. En los acordes el
-patrón es alterno —dos ataques por rasgueo, el primero en su sitio y el segundo
-63 ms tarde— y la mediana sale cero.
-
-La corrección obvia —retroceder el instante hasta el inicio de la subida— **no
-está hecha, y no por descuido**: no se puede calibrar con audio sintético, porque
-la rapidez con que sube la envolvente es justo lo que distingue una pulsación
-real (ruido de púa, decaimiento irregular, resonancia de las vecinas) de un seno
-con sobretonos. Retroceder demasiado sería peor que no retroceder: marcaría el
-ataque antes de que la cuerda sonara y le daría la razón a un alumno que llegó
-tarde. El número que decide si vale la pena, y de cuánto, lo da tu guitarra:
-`uv run python -m herramientas.calibrar_ataques` (ver **Calibrar la deteccion de
-ataques**).
+(Una versión anterior de esta sección lo atribuía a un retraso de hasta 84 ms del
+cruce de 6 dB. Era falso: no se comparó con los instantes reales.)
 
 ### El gemelo NO sustituye la prueba con el cable
 
@@ -1015,15 +997,6 @@ uv run python -m herramientas.calibrar_ataques
 Pulsa una cuerda ocho veces separadas y la herramienta propone el salto y el
 refractario que mejor cuentan tus pulsaciones. Los valores por defecto estan
 elegidos a ojo; esto los ajusta a tu pua y tu pastilla.
-
-Ademas te dice **donde** se marcan, que no es lo mismo que cuantos hay: el
-detector firma el ataque cuando el nivel se despega de la referencia, y eso llega
-despues de que la cuerda empezara a sonar. Medido sobre el gemelo tocando
-perfecto, ese retraso llega a 84 ms contra una ventana de acierto de 80, asi que
-hay notas bien tocadas que salen «tarde» sin que nadie haya fallado. Apunta los
-numeros que te de: son los que deciden si el detector tiene que retroceder el
-instante del ataque hasta el inicio de la subida, y eso no se puede calibrar con
-audio sintetico (la forma de la envolvente real es justo lo que cambia).
 
 ## Ver el historial de pasadas
 
@@ -1152,10 +1125,7 @@ Lo que hace falta de ti para cerrar la 2b, y que ninguna prueba puede dar:
   el hueco real puede ser más estrecho. No hay que hacerlo a ojo:
   `uv run python -m herramientas.calibrar_presencia` lo mide y propone el valor
   (ver **Calibrar la deteccion de acordes**).
-- Correr `uv run python -m herramientas.calibrar_ataques` y **apuntar el retraso
-  que dé**: es el número que decide si el detector tiene que retroceder el
-  instante del ataque, y por tanto si un rasgueo bien tocado seguirá saliendo
-  «tarde» (ver **El detector marca los ataques tarde**).
+
 
 ### La siguiente: etapa 4a, el historial
 
