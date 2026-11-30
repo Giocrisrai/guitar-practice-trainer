@@ -18,6 +18,7 @@ import { App } from "./App";
 const MODULOS = [
   { clave: "afinador", nombre: "Afinador", descripcion: "afina", icono: "🎸", disponible: true },
   { clave: "canciones", nombre: "Canciones", descripcion: "importa", icono: "🎵", disponible: true },
+  { clave: "practica", nombre: "Qué practicar", descripcion: "repite", icono: "📌", disponible: true },
   { clave: "carril", nombre: "Carril", descripcion: "toca", icono: "🛣️", disponible: true },
 ];
 
@@ -138,10 +139,40 @@ function crearFetchFalso() {
     if (direccion === "/api/canciones" && metodo === "GET") return responder([CANCION]);
     if (direccion.endsWith("/pistas")) return responder(DETALLE);
     if (direccion.endsWith("/importar")) return responder({ ...PIEZA, avisos: [] });
+    if (direccion === "/api/practica") return responder(PRACTICA);
     if (direccion === "/api/piezas/iniciar") return responder(RESPUESTA_INICIAR);
     return responder(ESTADO_APAGADO);
   });
 }
+
+/** Una pieza con un tramo que repetir. */
+const PRACTICA = {
+  guardado: false,
+  dias: 90,
+  umbral: 0.9,
+  pasadas_necesarias: 16,
+  piezas: [
+    {
+      nombre: "x",
+      huella: "a3f9c1d2",
+      se_puede_abrir: true,
+      tempos: [
+        {
+          factor_tempo: 0.7,
+          pasadas: 1,
+          ultima: "2026-11-30T18:00:00",
+          tramo: [1, 2],
+          mapa: [
+            { numero: 1, medida: "a tiempo", buenas: 1, total: 4, pasadas: 1, desfase_ms: null },
+            { numero: 2, medida: "a tiempo", buenas: 4, total: 4, pasadas: 1, desfase_ms: 0 },
+          ],
+          peores: [1],
+          series: [],
+        },
+      ],
+    },
+  ],
+};
 
 /** Los POST a `/api/piezas/iniciar` que se han hecho, ya parseados. */
 function arranques(fetchFalso: ReturnType<typeof crearFetchFalso>) {
@@ -229,5 +260,22 @@ describe("App", () => {
 
     expect(await screen.findByRole("button", { name: /empezar/i })).toBeTruthy();
     expect(arranques(fetchFalso)).toHaveLength(1);
+  });
+
+  it("el tramo propuesto lo arranca y lo dibuja el carril", async () => {
+    const fetchFalso = crearFetchFalso();
+    vi.stubGlobal("fetch", fetchFalso);
+    render(<App />);
+
+    fireEvent.click(await screen.findByTitle("repite"));
+    fireEvent.click(await screen.findByRole("button", { name: /repetir este tramo/i }));
+
+    expect(await screen.findByTestId("lienzo-carril")).toBeTruthy();
+    expect(arranques(fetchFalso)).toEqual([
+      {
+        huella: "a3f9c1d2",
+        plan: { primer_compas: 1, ultimo_compas: 2, factor_tempo: 0.7, en_bucle: true },
+      },
+    ]);
   });
 });

@@ -973,7 +973,7 @@ export function Carril({ peticion = null }: PropiedadesCarril) {
     // (afinación que no coincide, archivo roto), `error` deja de ser nulo y abajo
     // se ve el motivo con el configurador, que es la salida que le queda.
     if (peticion !== null && error === null) {
-      return <p className="aviso-carril">Preparando la canción…</p>;
+      return <p className="aviso-carril">Preparando la pieza…</p>;
     }
 
     /**

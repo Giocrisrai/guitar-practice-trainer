@@ -299,3 +299,32 @@ class TestElCatalogoDeAcordes:
         familias = cliente.get("/api/ejercicios/familias").json()
         cambios = next(f for f in familias if f["clave"] == "cambios")
         assert sorted(a["clave"] for a in catalogo) == sorted(cambios["tipos"])
+
+
+def test_una_pieza_ya_abierta_se_vuelve_a_pedir_por_su_huella(cliente):
+    """La MISMA, con sus notas: un ejercicio al azar no sale dos veces igual."""
+    from nucleo.historial.registro import huella_de_la_pieza
+
+    primera = cliente.post(
+        "/api/piezas/iniciar",
+        json={"familia": "lectura", "parametros": {"repeticiones": 8}},
+    ).json()["pieza"]
+    huella = huella_de_la_pieza(cliente.app.state.carril._pieza)
+    respuesta = cliente.post(
+        "/api/piezas/iniciar",
+        json={
+            "huella": huella,
+            "plan": {"primer_compas": 1, "ultimo_compas": 1, "factor_tempo": 0.7, "en_bucle": True},
+        },
+    )
+    assert respuesta.status_code == 200
+    assert respuesta.json()["pieza"]["notas"] == primera["notas"]
+    assert respuesta.json()["ultimo_compas"] == 1
+    cliente.post("/api/piezas/detener")
+
+
+@pytest.mark.parametrize(
+    "cuerpo", [{"huella": "00000000"}, {"huella": 7}, {"huella": "x", "familia": "lectura"}]
+)
+def test_una_huella_que_no_se_tiene_da_400(cliente, cuerpo):
+    assert cliente.post("/api/piezas/iniciar", json=cuerpo).status_code == 400

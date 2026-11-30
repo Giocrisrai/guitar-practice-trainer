@@ -1023,6 +1023,17 @@ decir». Sus umbrales **no están calibrados** con sesiones reales.
 
 Solo hay algo que ver si arrancas con `uv run guitarra --guardar-historial`.
 
+### La pantalla «Qué practicar»
+
+Propone un tramo de dos a cuatro compases, el que peor te sale, y lo lleva al carril
+en bucle y a tu tempo. Debajo va el mapa de la pieza compás a compás y, al final, las
+pasadas en el tiempo, como puntos sueltos: una línea dibujaría una subida donde solo
+hay ruido.
+
+**Funciona sin guardar nada**: entonces cuenta solo lo tocado desde que arrancaste.
+Con `--guardar-historial` cuenta los últimos 90 días; para repetir un tramo de otro
+día hay que volver a abrir la pieza, porque el historial guarda su huella y no sus notas.
+
 El archivo es `historial.json` y está en `.gitignore`: es tuyo, es un registro de
 tus propios fallos, y se puede abrir con un editor. Si el programa alguna vez no
 lo entiende, lo **aparta** en `historial.json.roto` en vez de borrarlo.
@@ -1146,8 +1157,8 @@ tarde hace diez días y ahora 40», que es la frase que hace volver a sentarse.
 escritura atómica, el recorte, y que un historial corrupto se aparte en vez de
 borrarse—; el enganche al cierre de cada vuelta, con su cola y su hilo
 (`servidor/historial.py`), para que escribir no dé tirones en la pantalla; y
-`GET /api/historial`; y la medida de progreso, en la terminal. **Falta:** la
-propuesta de tramo y la pantalla.
+`GET /api/historial`; la medida de progreso; la propuesta de tramo; y la pantalla
+**Qué practicar**. Falta tu juicio: si el tramo propuesto es el que tú pondrías.
 
 **Guardar está apagado por defecto.** Se activa con
 `uv run guitarra --guardar-historial`; sin eso no se escribe nada en disco.

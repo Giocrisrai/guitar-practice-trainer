@@ -5,6 +5,7 @@ Capa fina. No calcula nada musical: solo publica lo que la sesión ya produce.
 
 import asyncio
 import logging
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -25,6 +26,7 @@ from nucleo.afinaciones import PERFILES, PERFILES_DE_FABRICA
 from nucleo.analisis.pipeline import ResultadoAnalisis
 from nucleo.ejercicios.generadores.acordes import DIGITACIONES, acorde_de_clave
 from nucleo.ejercicios.teoria import ACORDES, ESCALAS, INTERVALOS
+from nucleo.historial.registro import huella_de_la_pieza
 from nucleo.piezas.desde_ejercicio import pieza_desde_ejercicio
 from nucleo.piezas.estudio import PlanDePasada
 from nucleo.piezas.lectores import importar, pistas_de_archivo
@@ -41,9 +43,14 @@ from servidor.canciones import (
     leer_subida,
 )
 from servidor.ejercicios import SesionPractica
-from servidor.historial import EscritorDelHistorial, historial_guardado
+from servidor.historial import (
+    EscritorDelHistorial,
+    HistorialDeLaSesion,
+    historial_guardado,
+)
 from servidor.modulos import listar_modulos
 from servidor.piezas import SesionCarril, volumen_valido
+from servidor.practica import resumen_de_practica
 from servidor.sesion import Sesion
 
 _registro = logging.getLogger(__name__)
@@ -228,9 +235,15 @@ def crear_app(
         escritor = EscritorDelHistorial(ruta=ruta_historial)
         escritor.arrancar()
     app.state.escritor_del_historial = escritor
+    # Sin disco se anota en memoria, que es lo que la pantalla de que practicar lee.
+    app.state.anotador = escritor or HistorialDeLaSesion()
     app.state.carril = carril or SesionCarril(
-        sesion, escritor_del_historial=escritor
+        sesion, escritor_del_historial=app.state.anotador
     )
+    # Las piezas abiertas en este arranque, por huella: es lo que deja volver a
+    # tocar un tramo desde el historial, que solo guarda la huella. En memoria y
+    # nunca en disco: una pieza puede ser una cancion con derechos.
+    app.state.piezas_abiertas = {}
     app.state.biblioteca = (
         Biblioteca(carpeta_canciones) if carpeta_canciones is not None else Biblioteca()
     )
@@ -745,6 +758,10 @@ def crear_app(
         peticion por segunda vez, y dos lecturas del mismo cuerpo son dos
         oportunidades de no coincidir.
 
+        Y hay una tercera forma, `{huella}`: una pieza ya abierta en este arranque,
+        la MISMA y no otra leida o generada de nuevo. Un ejercicio al azar no sale
+        dos veces igual, y sus compases flojos hablan de aquellas notas.
+
         Un ejercicio del catalogo no sale de ningun archivo, asi que no tiene
         otras pistas: se le da un `FondoDisponible` SIN voces, que es lo que hace
         sonar su propia pieza como guia a ganancia reducida y lo que publica
@@ -783,6 +800,22 @@ def crear_app(
         `_ruta_de_cancion` y `_leer_o_400` viven mas abajo, en la seccion de la
         biblioteca; se llaman desde aqui como cierres, que se resuelven al llamar.
         """
+        if "huella" in datos:
+            if "cancion" in datos or "familia" in datos:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Una pieza se pide por su huella o por su origen, no por los dos.",
+                )
+            abierta = app.state.piezas_abiertas.get(str(datos["huella"]))
+            if abierta is None:
+                raise HTTPException(
+                    status_code=400,
+                    detail=(
+                        "No tengo esa pieza abierta desde que arranco el programa: "
+                        "abrela otra vez y desde entonces podre llevarte a un tramo."
+                    ),
+                )
+            return abierta
         pide_cancion = "cancion" in datos
         pide_ejercicio = "familia" in datos
         if pide_cancion and pide_ejercicio:
@@ -897,6 +930,7 @@ def crear_app(
             # (`{"primer_compas": null}`) sale de Python como `TypeError`, y
             # dejarlo subir lo convertia en un 500.
             raise HTTPException(status_code=400, detail=str(error))
+        app.state.piezas_abiertas[huella_de_la_pieza(pieza)] = (pieza, fondo)
         # **DESPUES de `iniciar`, y el orden no es un detalle de estilo**:
         # `iniciar` empieza llamando a `detener`, y `detener` suelta el fondo con
         # la pieza para que no suene encima de la siguiente cancion. Cargarlo
@@ -1045,11 +1079,8 @@ def crear_app(
         historial en memoria -las pasadas de hoy, que es lo que decide el «lo
         fallas 4 de 5 veces»- y este el de disco.
 
-        **NO mide progreso**, y mientras no lo mida es mejor que no lo insinue:
-        sirve las pasadas tal cual, con su tramo y su factor de tempo, para que
-        quien las lea pueda agrupar lo comparable. La medida honesta -que solo
-        compara pasadas del mismo tramo al mismo tempo y descarta las diferencias
-        por debajo del ruido- esta en el diseño y sin construir.
+        **No mide nada**: sirve las pasadas tal cual. Lo medido esta en
+        `/api/practica`.
         """
         ruta = app.state.ruta_historial
         if ruta is None:
@@ -1058,6 +1089,20 @@ def crear_app(
             # navegador a distinguir «no hay» de «no funciona».
             return {"pasadas": []}
         return {"pasadas": [p.a_dict() for p in historial_guardado(ruta).pasadas]}
+
+    @app.get("/api/practica")
+    def leer_practica() -> dict:
+        """Que practicar: el mapa de compases, el tramo propuesto y la tendencia.
+
+        Con disco habla de otros dias y sin el solo de este arranque; `guardado` dice
+        cual de las dos es, y la pantalla lo cuenta.
+        """
+        return resumen_de_practica(
+            app.state.anotador.historial(),
+            ahora=datetime.now(),
+            se_puede_abrir=lambda huella: huella in app.state.piezas_abiertas,
+            guardado=app.state.ruta_historial is not None,
+        )
 
     @app.get("/api/piezas/pieza")
     def leer_pieza_en_marcha() -> dict:

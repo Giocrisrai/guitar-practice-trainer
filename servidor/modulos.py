@@ -82,3 +82,12 @@ registrar_modulo(
         icono="🛣️",
     )
 )
+
+registrar_modulo(
+    Modulo(
+        clave="practica",
+        nombre="Qué practicar",
+        descripcion="Los compases que peor te salen y el tramo que conviene repetir",
+        icono="📌",
+    )
+)

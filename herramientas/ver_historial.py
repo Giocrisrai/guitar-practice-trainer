@@ -21,6 +21,7 @@ from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 
+from nucleo.historial.practica import proporcion_acertada, proporcion_limpia
 from nucleo.historial.progreso import PASADAS_POR_LADO, CambioDelCompas, progreso
 from nucleo.historial.registro import (
     DIAS_COMPLETOS,
@@ -30,49 +31,6 @@ from nucleo.historial.registro import (
 )
 
 RUTA_POR_DEFECTO = Path(__file__).resolve().parent.parent / "historial.json"
-
-
-def proporcion_limpia(pasada: RegistroDePasada) -> float | None:
-    """Qué fracción de lo medible salió limpia, 0 a 1, o None si no se puede medir.
-
-    **Los compases con acordes quedan FUERA**, exactamente como hace
-    `nucleo.piezas.estudio.proporcion_limpia` con el informe, y por la misma
-    razón que su docstring explica. `None` es «no se puede medir» —una pieza
-    entera de acordes— y hay que distinguirlo de 0,0, que es «lo fallaste todo».
-
-    Esta exclusión no es purismo: se añadió porque sin ella esta herramienta
-    mentía. Un compás de acorde tiene UNA nota medible —un rasgueo, un ataque—,
-    así que la proporción solo puede salir 0 % o 100 %. Al gemelo PRINCIPIANTE,
-    que fallaba una cuerda de cinco y llegaba 650 ms tarde, esta función le decía
-    «100,0 % limpio». Ver `CompasDelRegistro.tiene_acordes`.
-
-    El denominador son las notas medibles de TODAS las vueltas que la pasada
-    resume (`medibles * repeticiones`): el numerador acumula vueltas y el
-    denominador, sin eso, no.
-    """
-    sin_acordes = [c for c in pasada.compases if not c.tiene_acordes]
-    medibles = sum(c.medibles for c in sin_acordes) * max(1, pasada.repeticiones)
-    if medibles == 0:
-        return None
-    return sum(c.limpias for c in sin_acordes) / medibles
-
-
-def proporcion_acertada(pasada: RegistroDePasada) -> float | None:
-    """Qué fracción de lo ESCRITO sonó, 0 a 1. Cuenta los acordes.
-
-    Es la otra mitad, y en una pieza de acordes es la única que habla: el carril
-    cobra las demás cuerdas del acorde por presencia, así que `acertadas` tiene
-    sentido sobre `escritas` aunque el ritmo solo se mida una vez por rasgueo.
-    «Suenan 4 de 5 cuerdas» es un diagnóstico; «100 % limpio» con una cuerda muda
-    es una mentira.
-
-    No dice nada del ritmo, y eso también hay que saberlo: una pasada con todas
-    las notas acertadas y medio segundo de retraso sale aquí al 100 %.
-    """
-    escritas = sum(c.escritas for c in pasada.compases) * max(1, pasada.repeticiones)
-    if escritas == 0:
-        return None
-    return sum(c.acertadas for c in pasada.compases) / escritas
 
 
 def describir_el_tramo(pasada: RegistroDePasada) -> str:

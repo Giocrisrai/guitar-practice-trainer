@@ -86,11 +86,22 @@ export interface PeticionCancion {
 }
 
 /**
- * Lo que hace falta para pedir una pieza: un ejercicio o una canción. Son las dos
- * formas que acepta `POST /api/piezas/iniciar`, y son exclusivas —mandar las dos a
- * la vez, o ninguna, es un 400 que dice cuál falta—.
+ * Una pieza que el servidor ya tiene abierta, por su huella, y cómo tocarla.
+ *
+ * Es lo que pide la pantalla de qué practicar: el historial solo guarda la huella, y
+ * volver a generar un ejercicio al azar daría otras notas.
  */
-export type PeticionPieza = PeticionEjercicio | PeticionCancion;
+export interface PeticionHuella {
+  huella: string;
+  plan?: Plan;
+}
+
+/**
+ * Lo que hace falta para pedir una pieza: un ejercicio, una canción o una ya abierta.
+ * Son las formas que acepta `POST /api/piezas/iniciar`, y son exclusivas —mandar dos
+ * a la vez, o ninguna, es un 400 que lo dice—.
+ */
+export type PeticionPieza = PeticionEjercicio | PeticionCancion | PeticionHuella;
 
 /** Lo que devuelve `GET /api/piezas/informe`: lo tocado en esta pasada y el
  * historial de la pieza. */

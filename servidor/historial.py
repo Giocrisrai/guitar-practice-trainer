@@ -57,24 +57,81 @@ RUTA_POR_DEFECTO = Path(__file__).resolve().parent.parent / "historial.json"
 ESPERA_AL_PARAR_S = 2.0
 
 
-class EscritorDelHistorial:
-    """Recibe pasadas cerradas y las guarda en disco, desde su propio hilo.
+class AnotadorDelHistorial:
+    """Convierte cada vuelta cerrada en un registro. Dónde acaba, lo dice quien hereda.
 
-    Se arranca una vez y se le pide `oyente_de(pieza, plan)` por cada pasada que
-    empieza: esa función es lo que se le pone a `HistorialDeEstudio` como
-    `al_anotar`. El informe trae los compases; la pieza, el plan y el reloj los
-    pone esta clase, porque el núcleo no los lleva en el aviso.
+    Se le pide `oyente_de(pieza, plan)` por cada pasada que empieza: esa función es
+    lo que se le pone a `HistorialDeEstudio` como `al_anotar`. El informe trae los
+    compases; la pieza, el plan y el reloj los pone esta clase, porque el núcleo no
+    los lleva en el aviso.
     """
+
+    def __init__(self, reloj: Callable[[], datetime] | None = None) -> None:
+        # El reloj es inyectable por lo de siempre: un instante real no es
+        # afirmable, y el registro lleva uno dentro.
+        self._reloj = reloj or datetime.now
+
+    def oyente_de(
+        self, pieza: Pieza, plan: PlanDePasada
+    ) -> Callable[[InformeDePasada], None]:
+        """La función que se le pasa a `HistorialDeEstudio(al_anotar=...)`.
+
+        Cierra sobre la pieza y el plan de ESTA pasada, que es lo que el aviso del
+        núcleo no lleva. Cada `iniciar` pide una nueva, igual que cada `iniciar`
+        construye un conductor nuevo.
+        """
+
+        def anotar(informe: InformeDePasada) -> None:
+            self._recibir(
+                RegistroDePasada.desde_el_informe(
+                    instante=self._reloj(), pieza=pieza, plan=plan, informe=informe
+                )
+            )
+
+        return anotar
+
+    def historial(self) -> Historial:
+        """Lo anotado hasta ahora."""
+        raise NotImplementedError
+
+    def _recibir(self, pasada: RegistroDePasada) -> None:
+        raise NotImplementedError
+
+
+class HistorialDeLaSesion(AnotadorDelHistorial):
+    """Las pasadas de este arranque del servidor, en memoria y nada más.
+
+    Es lo que hay cuando no se pide guardar: «el historial dura lo que dure el
+    servidor» (spec 2026-10-23, punto 5) y la pantalla de qué practicar tiene que
+    servir también así, aunque solo hable de hoy.
+    """
+
+    def __init__(self, reloj: Callable[[], datetime] | None = None) -> None:
+        super().__init__(reloj)
+        # El historial es inmutable y cambiarlo es UNA asignación, así que quien lo
+        # lee desde otro hilo ve el de antes o el de después. El candado es por los
+        # que escriben: dos `con` a la vez perderían una pasada.
+        self._candado = threading.Lock()
+        self._historial = Historial()
+
+    def historial(self) -> Historial:
+        return self._historial
+
+    def _recibir(self, pasada: RegistroDePasada) -> None:
+        with self._candado:
+            self._historial = self._historial.con(pasada)
+
+
+class EscritorDelHistorial(AnotadorDelHistorial):
+    """Recibe pasadas cerradas y las guarda en disco, desde su propio hilo."""
 
     def __init__(
         self,
         ruta: Path = RUTA_POR_DEFECTO,
         reloj: Callable[[], datetime] | None = None,
     ) -> None:
+        super().__init__(reloj)
         self.ruta = ruta
-        # El reloj es inyectable por lo de siempre: un instante real no es
-        # afirmable, y el registro lleva uno dentro.
-        self._reloj = reloj or datetime.now
         self._cola: queue.Queue[RegistroDePasada | None] = queue.Queue()
         self._hilo: threading.Thread | None = None
         self._fallo_anunciado = False
@@ -101,24 +158,12 @@ class EscritorDelHistorial:
         hilo.join(timeout=ESPERA_AL_PARAR_S)
         self._hilo = None
 
-    def oyente_de(
-        self, pieza: Pieza, plan: PlanDePasada
-    ) -> Callable[[InformeDePasada], None]:
-        """La función que se le pasa a `HistorialDeEstudio(al_anotar=...)`.
+    def historial(self) -> Historial:
+        """Lo que hay en disco. Lo aún encolado sale en la siguiente lectura."""
+        return cargar(self.ruta)
 
-        Cierra sobre la pieza y el plan de ESTA pasada, que es lo que el aviso del
-        núcleo no lleva. Cada `iniciar` pide una nueva, igual que cada `iniciar`
-        construye un conductor nuevo.
-        """
-
-        def anotar(informe: InformeDePasada) -> None:
-            self._cola.put(
-                RegistroDePasada.desde_el_informe(
-                    instante=self._reloj(), pieza=pieza, plan=plan, informe=informe
-                )
-            )
-
-        return anotar
+    def _recibir(self, pasada: RegistroDePasada) -> None:
+        self._cola.put(pasada)
 
     def vaciar(self, plazo_s: float = ESPERA_AL_PARAR_S) -> bool:
         """Espera a que lo encolado esté escrito. La usan las pruebas.

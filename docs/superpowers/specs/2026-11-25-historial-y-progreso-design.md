@@ -369,6 +369,28 @@ del mapa de compases, no delante. La tendencia es la que da gusto mirar; el mapa
 es el que te dice qué hacer en los próximos veinte minutos. Si el usuario abre
 esto para sentirse bien y no para practicar, me he equivocado en el orden.
 
+### 4.7.1 Lo que cambió al construirlo
+
+**DECISIÓN MÍA, todas:**
+
+- **La pantalla sirve también sin guardar en disco.** Las pasadas de este arranque se
+  anotan en memoria, y la pantalla dice de qué habla.
+- **«Flojo» es por debajo del 90 %**, el mismo número con el que sube el tempo
+  automático. Si no hay ninguno, no se propone nada.
+- **El tramo va de dos a cuatro compases**: los flojos que se tocan o dejan uno en
+  medio. A uno suelto se le añade el de antes, que es por donde se entra. No está
+  medido.
+- **El mapa va en orden de pieza**, con la lista de los peores debajo: en orden de
+  «lo peor» no se vería que el tramo es contiguo.
+- **El mapa junta los tramos de un mismo tempo** y mira las ocho últimas pasadas de
+  cada compás. La tendencia y la medida de progreso siguen siendo por tramo.
+- **La tendencia son puntos sueltos, sin línea**, y solo de los últimos 90 días: lo
+  anterior guarda la mejor pasada del día y no se puede mezclar.
+- **No se usa `peores_compases`**: es de la sesión en memoria, no entiende de tempos y
+  deja fuera los acordes.
+- **El botón de repetir solo sale si la pieza se abrió en este arranque.** El
+  historial guarda la huella y no la pieza, y así seguirá (§3).
+
 ---
 
 ## 5. Manejo de errores
@@ -431,9 +453,9 @@ terminal sin abrir el navegador.
 | La herramienta de terminal | hecho |
 | El enganche al cierre de vuelta, con su cola | hecho |
 | `GET /api/historial` | hecho |
-| La medida de progreso (§4.4) | hecho, en la terminal (ver §4.4.1) |
-| La propuesta de tramo sobre `peores_compases` (§4.5) | **falta** |
-| La pantalla (§4.7) | **falta** |
+| La medida de progreso (§4.4) | hecho (ver §4.4.1) |
+| La propuesta de tramo (§4.5) | hecho (ver §4.7.1) |
+| La pantalla (§4.7) | hecho (ver §4.7.1) |
 
 **Guardar hay que pedirlo:** `uv run guitarra --guardar-historial`.
 

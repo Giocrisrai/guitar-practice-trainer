@@ -966,7 +966,7 @@ describe("Carril", () => {
     );
     render(<Carril peticion={{ cancion: "x.gp5", pista: 1, perfil: null }} />);
 
-    expect(await screen.findByText(/preparando la canción/i)).toBeTruthy();
+    expect(await screen.findByText(/preparando la pieza/i)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /empezar/i })).toBeNull();
   });
 

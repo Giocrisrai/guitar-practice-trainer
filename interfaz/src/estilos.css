@@ -561,3 +561,63 @@ body {
   .catalogo-acordes { display: grid; grid-template-columns: 1fr 1fr }
   .selector-acordes .ficha-acorde { padding: 8px 10px }
 }
+
+/* --- Qué practicar (etapa 4a) ---
+   El tramo propuesto primero y en grande, el mapa después y la tendencia al final:
+   lo que se toca manda sobre lo que se mira. */
+.practica { display: flex; flex-wrap: wrap; gap: 32px; margin: 16px 0; }
+.lista-practica { flex: 1 1 200px; min-width: 0; }
+.detalle-practica { flex: 3 1 440px; min-width: 0; }
+.detalle-practica h3 { margin: 16px 0 12px; }
+.detalle-practica h4 { margin: 36px 0 8px; font-size: 16px; }
+.alcance-practica { color: #9aa1ab; font-size: 13px; max-width: 65ch; }
+
+.tempos-practica { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+.tempos-practica button, .boton-practica {
+  background: var(--panel); color: var(--texto); border: 1px solid var(--borde);
+  border-radius: 8px; padding: 8px 14px; cursor: pointer; font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.tempos-practica button[aria-pressed="true"] { border-color: var(--afinada); font-weight: 600; }
+.tempos-practica button:hover, .boton-practica:hover { border-color: var(--tenue); }
+.practica button:focus-visible { outline: 2px solid var(--afinada); outline-offset: 2px; }
+
+.tramo-propuesto { margin: 0; font-size: 28px; font-weight: 600; text-wrap: balance; }
+.motivo-propuesta { margin: 8px 0 16px; max-width: 65ch; font-variant-numeric: tabular-nums; }
+.propuesta .boton-practica { border-color: var(--afinada); }
+
+.mapa-compases {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(25px, 1fr));
+  gap: 10px 0; margin: 0; padding: 0; list-style: none;
+}
+.compas-del-mapa { padding: 4px 2px; border-block: 2px solid transparent; }
+/* El tramo se lee como una franja seguida: por eso no hay hueco entre columnas. */
+.compas-del-mapa.propuesto { background: var(--panel); border-color: var(--texto); }
+.pista-del-mapa {
+  display: flex; align-items: flex-end; height: 56px;
+  border-bottom: 1px solid var(--borde);
+}
+/* Dos píxeles como mínimo: cero aciertos es un dato, y sin marca parecería «nada
+   que medir». */
+.barra-del-mapa { width: 100%; min-height: 2px; background: var(--tenue); border-radius: 2px 2px 0 0; }
+.flojo .barra-del-mapa { background: var(--desviada); }
+.numero-del-mapa {
+  display: block; margin-top: 4px; text-align: center; color: #9aa1ab;
+  font-size: 11px; font-variant-numeric: tabular-nums;
+}
+.flojo .numero-del-mapa { color: var(--texto); font-weight: 600; }
+
+.peores-de-practica { margin: 16px 0 0; padding-left: 20px; font-variant-numeric: tabular-nums; }
+.peores-de-practica li { margin: 4px 0; }
+
+.serie-practica { margin: 0 0 24px; }
+.titulo-serie { margin: 0 0 6px; }
+.puntos-practica { margin: 0 0 8px; max-width: 560px; }
+.puntos-practica figcaption {
+  display: flex; justify-content: space-between; color: #9aa1ab; font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.puntos-practica svg { display: block; width: 100%; height: auto; }
+.puntos-practica line { stroke: var(--borde); }
+.puntos-practica circle { fill: var(--texto); }
+.cambios-practica { margin: 6px 0 0; padding-left: 20px; font-variant-numeric: tabular-nums; }

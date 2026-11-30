@@ -4,9 +4,10 @@ import { Afinador } from "./Afinador";
 import { Canciones } from "./Canciones";
 import { Carril } from "./Carril";
 import { Ejercicios } from "./Ejercicios";
+import { Practica } from "./Practica";
 import "./estilos.css";
 import type { Diagnostico, Modulo } from "./tipos";
-import type { PeticionCancion } from "./useCarril";
+import type { PeticionPieza } from "./useCarril";
 
 /**
  * Armazón de la aplicación.
@@ -32,7 +33,7 @@ export function App() {
    * carril que no haya hecho ese POST no tiene pieza que pintar. `Canciones` elige
    * y avisa; el carril arranca y dibuja.
    */
-  const [peticionCarril, setPeticionCarril] = useState<PeticionCancion | null>(null);
+  const [peticionCarril, setPeticionCarril] = useState<PeticionPieza | null>(null);
   /**
    * Cuántos traspasos ha habido. Solo sirve de `key` del carril.
    *
@@ -80,8 +81,8 @@ export function App() {
     setActivo(clave);
   };
 
-  /** Lleva esta canción al carril, que es quien la arranca y la dibuja. */
-  const tocarEnElCarril = (peticion: PeticionCancion) => {
+  /** Lleva esta pieza al carril, que es quien la arranca y la dibuja. */
+  const tocarEnElCarril = (peticion: PeticionPieza) => {
     setPeticionCarril(peticion);
     setTraspasos((cuantos) => cuantos + 1);
     setActivo("carril");
@@ -117,6 +118,7 @@ export function App() {
         {activo === "afinador" && <Afinador />}
         {activo === "ejercicios" && <Ejercicios />}
         {activo === "canciones" && <Canciones irA={irA} tocar={tocarEnElCarril} />}
+        {activo === "practica" && <Practica irA={irA} tocar={tocarEnElCarril} />}
         {activo === "carril" && <Carril key={traspasos} peticion={peticionCarril} />}
       </main>
     </div>
