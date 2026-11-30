@@ -516,7 +516,7 @@ class Sesion:
         """Espera hasta `plazo` y devuelve el plazo del cuadro siguiente.
 
         **ESPERAR UN INTERVALO NO ES CORRER A UN INTERVALO, Y ESTABA MEDIDO.** El
-        hilo pedía `plazo = self._esperar_el_cuadro(plazo)` en cada vuelta, y en un
+        hilo pedía `self._parar.wait(INTERVALO_ANALISIS)` en cada vuelta, y en un
         MacBook M1 `Event.wait(0,021)` tarda unos 27 ms: macOS agrupa los
         temporizadores y nunca despierta antes de lo pedido, así que el retraso de
         cada vuelta no se recuperaba nunca. Analizar la ventana cuesta

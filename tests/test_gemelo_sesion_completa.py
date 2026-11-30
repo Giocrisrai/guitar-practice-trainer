@@ -65,6 +65,7 @@ from nucleo.gemelo.salida import SalidaCapturada
 from nucleo.gemelo.dispositivo import (
     RecolectorDeLaSesion,
     dispositivo_simulado,
+    desplazamiento_del_cabezal_s,
     esperar_la_cabecera,
 )
 from nucleo.gemelo.interprete import Interpretacion, interpretar
@@ -76,6 +77,7 @@ from nucleo.piezas.estudio import PlanDePasada, SesionDeEstudio
 from servidor.configuracion import Configuracion
 from servidor.piezas import SesionCarril
 from servidor.sesion import Sesion
+from tests.testigo_del_reloj import TestigoDelReloj
 
 # Las ocho notas de la escala: ninguna repetida y ningun acorde, asi que las ocho
 # son medibles y ninguna se excluye.
@@ -135,12 +137,11 @@ CUADROS_MINIMOS_PARA_MEDIR = 20
 # espera hasta un plazo que avanza de 21 en 21 ms y al realinearse solo se mueve
 # hacia adelante-, pero la MEDIA si puede quedar unas centesimas por debajo: se
 # mide como (ultimo - primero) / (cuadros - 1), y si el primer cuadro llego tarde
-# -el arranque de la pasada- ese retraso se reparte entre los mil y pico cuadros y
-# sale restando. MEDIDO: 20,99 ms sobre 1548 cuadros, o sea una centesima.
-#
-# 1 ms es tres ordenes de magnitud por encima de eso y sigue siendo imposible de
-# alcanzar por una regresion: para arañar 1 ms de media haria falta que el primer
-# cuadro llegara 1,5 s tarde. No es una tolerancia aflojada, es el ancho del borde.
+# -el arranque de la pasada- ese retraso se reparte entre los cuadros y sale
+# restando. Con los 117-128 de esta pieza, 1 ms de media equivale a un primer cuadro
+# unos 120 ms tarde. ES UNA TOLERANCIA AFLOJADA respecto al `>= nominal` de antes: una
+# cadencia entre 20 y 21 ms pasaria. La aritmetica exacta de la espera la vigilan
+# las tres pruebas de `tests/test_sesion.py`, con reloj inyectado.
 HOLGURA_DE_LA_CADENCIA_MS = 1.0
 
 # La cadencia mas lenta a la que una pasada todavia sirve para medir, en ms por
@@ -201,6 +202,7 @@ class PasadaCompleta:
         diagnostico_inicial,
         cadencia_ms: float,
         cuadros: int,
+        arranque_tardio_ms: float,
     ) -> None:
         self.interpretacion = interpretacion
         self.registro = registro
@@ -213,6 +215,10 @@ class PasadaCompleta:
         # independiente de la carga: ver `test_la_sesion_completa_concuerda_...`.
         self.cadencia_ms = cadencia_ms
         self.cuadros = cuadros
+        # Cuanto audio de mas habia entregado ya el cable cuando la pasada arranco.
+        # El cabezal nace con ese retraso, asi que TODO lo que la sesion publica sale
+        # adelantado en esa misma cantidad.
+        self.arranque_tardio_ms = arranque_tardio_ms
 
 
 def _correr_la_sesion_entera(pieza, interpretacion: Interpretacion) -> PasadaCompleta:
@@ -278,6 +284,12 @@ def _correr_la_sesion_entera(pieza, interpretacion: Interpretacion) -> PasadaCom
 
         arranque = time.monotonic()
         carril.iniciar(pieza, PLAN)
+        # Se mira DESPUES de iniciar, que es donde el cabezal pone su cero.
+        fs = interpretacion.frecuencia_muestreo
+        arranque_tardio_ms = 1000.0 * (
+            capturas[0].total_capturado / fs
+            - desplazamiento_del_cabezal_s(interpretacion, ventana)
+        )
         limite = arranque + interpretacion.duracion_s + MARGEN_DE_SEGURIDAD_S
         completada = False
         while time.monotonic() < limite:
@@ -322,6 +334,7 @@ def _correr_la_sesion_entera(pieza, interpretacion: Interpretacion) -> PasadaCom
         diagnostico_inicial=diagnostico,
         cadencia_ms=cadencia_ms,
         cuadros=len(de_la_pasada),
+        arranque_tardio_ms=arranque_tardio_ms,
     )
 
 
@@ -343,17 +356,22 @@ def _correr_la_sesion_a_tiempo_real(pieza, interpretacion: Interpretacion) -> Pa
     NO se elige la mejor de varias pasadas ni se reintenta una pasada que corrio a
     cadencia sana y salio mal: esa es justo la que estas pruebas existen para ver.
     """
-    cadencias: list[float] = []
+    cadencias: list[str] = []
     for _ in range(INTENTOS_DE_LA_PASADA):
-        viva = _correr_la_sesion_entera(pieza, interpretacion)
-        if viva.cadencia_ms <= CADENCIA_MAXIMA_PARA_MEDIR_MS:
+        with TestigoDelReloj() as testigo:
+            viva = _correr_la_sesion_entera(pieza, interpretacion)
+        # Las DOS: la cadencia es una MEDIA y un paron suelto no la mueve. Medido:
+        # 28,1 ms de media, o sea «sana», con un paron de 303 ms y tres notas perdidas.
+        if viva.cadencia_ms <= CADENCIA_MAXIMA_PARA_MEDIR_MS and testigo.sostuvo:
             return viva
-        cadencias.append(viva.cadencia_ms)
-    medidas = ", ".join(f"{cadencia:.1f}" for cadencia in cadencias)
+        cadencias.append(
+            f"{viva.cadencia_ms:.1f} (peor espera +{testigo.peor_retraso_ms:.0f} ms)"
+        )
+    medidas = ", ".join(cadencias)
     pytest.skip(
         "la maquina no sostuvo el tiempo real: el analisis corrio a "
         f"{medidas} ms por cuadro en {INTENTOS_DE_LA_PASADA} pasadas, y por encima de "
-        f"{CADENCIA_MAXIMA_PARA_MEDIR_MS:.0f} la pasada pierde notas por el reloj y no "
+        f"{CADENCIA_MAXIMA_PARA_MEDIR_MS:.0f}, o con una espera asi, la pasada pierde notas por el reloj y no "
         "por la cadena"
     )
 
@@ -474,8 +492,12 @@ def test_la_sesion_completa_concuerda_con_la_cadena_directa(pasada):
     de cada ocho pasadas da -0,3 ms. No es un fallo, es el medio cuadro de
     cuantizacion que esta misma prueba ya modelaba como su margen, asomando ahora
     que el termino grande se fue. Asi que el signo se afirma contra ese margen y no
-    contra cero: lo que sigue siendo imposible -y lo que la asercion sigue cazando-
-    es que la sesion vea un ataque ANTES que la cadena, porque recorre el mismo
+    contra cero, y ES una asercion mas floja que la de antes. Tampoco bastaba: bajo
+    carga salio roja con -12,3 ms contra 11,1. Faltaba el ARRANQUE TARDIO: la pasada
+    empieza cuando se VE entregada la cabecera, y si ese vistazo llega tarde el
+    cabezal nace atrasado y todo lo publicado sale adelantado lo mismo. Se mide en
+    cada pasada (`arranque_tardio_ms`). Lo que sigue siendo imposible -y lo que la
+    asercion sigue cazando- es que la sesion vea un ataque ANTES que la cadena, porque recorre el mismo
     audio con el mismo detector.
 
     **LA TERCERA AFIRMACION YA NO ES UNA CIFRA FIJA, Y ESO ES LO QUE SE ARREGLO.**
@@ -572,13 +594,13 @@ def test_la_sesion_completa_concuerda_con_la_cadena_directa(pasada):
     diferencia = (
         viva.veredicto.desfase_introducido_ms - directo.desfase_introducido_ms
     )
-    # El medio cuadro de cuantizacion, que ahora vale para las DOS aserciones: la
-    # del signo y la del tamaño. Ver el docstring, apartado del signo.
+    # El medio cuadro de cuantizacion vale para las DOS aserciones; el arranque
+    # tardio solo adelanta, asi que solo entra en la del signo. Ver el docstring.
     margen_ms = viva.cadencia_ms / 2.0
-    assert diferencia >= -margen_ms, (
+    assert diferencia >= -(margen_ms + viva.arranque_tardio_ms), (
         f"la sesion completa publico {-diferencia:.1f} ms ANTES que la cadena "
-        f"directa, mas de los {margen_ms:.1f} ms de cuantizacion que un borde de "
-        "cuadro explica. Publicar antes no lo explica nada de este modelo: la "
+        f"directa, mas de los {margen_ms:.1f} ms de cuantizacion y los "
+        f"{viva.arranque_tardio_ms:.1f} ms que el cabezal arranco tarde. Publicar antes no lo explica nada de este modelo: la "
         "sesion recorre el mismo audio con el mismo detector y nunca puede ver un "
         "ataque antes de que la cadena lo vea"
     )

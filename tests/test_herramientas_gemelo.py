@@ -17,7 +17,6 @@ y su salida queda en el informe de la tarea, que es donde sirve de algo.
 import os
 import pathlib
 import socket
-import statistics
 import subprocess
 import sys
 import threading
@@ -76,6 +75,7 @@ from nucleo.piezas.voces_de_fondo import FondoDisponible, NotaDeFondo, VozDeFond
 from nucleo.sintesis import _abrir_stream_real
 from servidor.diagnostico import Diagnostico
 from servidor.piezas import voz_de_tu_parte
+from tests.testigo_del_reloj import TestigoDelReloj
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 
@@ -898,6 +898,9 @@ class ServidorDeGuion:
         self.cuadros_hasta_completar = cuadros_hasta_completar
         self.arranque = time.monotonic()
         self.peticiones: list[str] = []
+        # El reloj de cada lectura, sin redondear: es el mismo valor que decide que
+        # notas se publican.
+        self.lecturas: list[float] = []
 
     def instante_de_la_nota(self, indice: int) -> float:
         """Cuando aparece la nota `indice`, en el reloj de la pasada del guion.
@@ -913,6 +916,7 @@ class ServidorDeGuion:
     def __call__(self, url: str, limite_s: float = 5.0) -> dict:
         self.peticiones.append(url)
         transcurrido = time.monotonic() - self.arranque
+        self.lecturas.append(transcurrido)
         cuadro = int(transcurrido / PASO_DEL_GUION_S)
         completado = cuadro >= self.cuadros_hasta_completar
         # ACUMULADAS: todas las que ya aparecieron siguen publicadas.
@@ -949,12 +953,12 @@ def test_seguir_la_pasada_lee_mas_fino_de_lo_que_mide(monkeypatch):
     haya roto. Ahora son dos aserciones y cada una hace un trabajo:
 
     1. **El MECANISMO, independiente de la carga.** El recolector anota el instante
-       de la PRIMERA lectura que ve la nota, asi que el retraso esta acotado por UN
-       intervalo de lectura. Se mide el intervalo que esta misma pasada logro
-       -tiempo transcurrido entre las lecturas que de verdad se hicieron- y se exige
-       la mediana contra el. Si la maquina va lenta, las dos cifras crecen juntas y
-       la relacion aguanta; lo que no aguanta es que el recolector anote el instante
-       equivocado, que es el defecto que importa.
+       de la PRIMERA lectura que ve la nota. El guion apunta el reloj de cada
+       lectura, asi que cual es esa primera se SABE y se exige la igualdad, nota a
+       nota. Antes se comparaba la mediana del retraso con el intervalo MEDIO entre
+       lecturas, y no eran comparables: las ocho notas caen en los primeros 80 ms y
+       el medio se repartia sobre el segundo y medio de la pasada, de modo que una
+       carga al principio la ponia roja (12,8 contra 12,2 ms).
     2. **El REGIMEN, sin sensibilidad temporal ninguna.** `LECTURAS_POR_SEGUNDO`
        tiene que estar por encima de `LECTURAS_POR_SEGUNDO_MINIMAS`. Es una
        asercion sobre una constante, asi que mata el mutante `= 5` **siempre**, con
@@ -970,9 +974,7 @@ def test_seguir_la_pasada_lee_mas_fino_de_lo_que_mide(monkeypatch):
     guion = ServidorDeGuion(notas_antes=8, notas_tras_completar=0)
     monkeypatch.setattr("herramientas.gemelo._leer_json", guion)
 
-    comienzo = time.monotonic()
     recolector, completada = _seguir_la_pasada("http://127.0.0.1:0", duracion_s=0.5)
-    transcurrido_ms = 1000.0 * (time.monotonic() - comienzo)
 
     assert completada is True
     reportes = recolector.registro.reportes
@@ -1003,18 +1005,13 @@ def test_seguir_la_pasada_lee_mas_fino_de_lo_que_mide(monkeypatch):
         f"el instante anotado no puede ser anterior a que la nota apareciera, y "
         f"el minimo salio {min(retrasos_ms):.3e} ms"
     )
-    # El intervalo que ESTA pasada logro, no el que la constante pide: es lo que
-    # hace la asercion independiente de la carga. Con la maquina lenta crecen los
-    # dos lados a la vez.
-    intervalo_logrado_ms = transcurrido_ms / len(guion.peticiones)
-    mediana_ms = statistics.median(retrasos_ms)
-    assert mediana_ms <= intervalo_logrado_ms, (
-        f"el recolector anota el instante de la PRIMERA lectura que ve la nota, "
-        f"asi que el retraso esta acotado por un intervalo de lectura: esta pasada "
-        f"logro {intervalo_logrado_ms:.1f} ms de intervalo "
-        f"({len(guion.peticiones)} lecturas en {transcurrido_ms:.0f} ms) y la "
-        f"mediana del retraso salio {mediana_ms:.1f} ms"
-    )
+    for reporte in reportes:
+        aparece = guion.instante_de_la_nota(reporte.tocada.indice)
+        primera = next(lectura for lectura in guion.lecturas if lectura >= aparece)
+        assert reporte.instante_pasada_s == round(primera, 4), (
+            f"la nota {reporte.tocada.indice} se vio por primera vez en la lectura "
+            f"de {primera:.4f} s y el recolector anoto {reporte.instante_pasada_s:.4f}"
+        )
 
     assert guion.peticiones, "no se llamo al endpoint"
     assert all(url.endswith("/api/piezas/estado") for url in guion.peticiones), (
@@ -2090,27 +2087,50 @@ def test_una_pasada_de_verdad_con_fondo_captura_muestras_y_mide_el_desfase():
     ya se oye como un fondo que no va con la pieza.
     """
     pieza = pieza_de_demostracion()
-    recibido = []
+    esperas: list[float] = []
+    for _ in range(3):
+        recibido = []
+        with TestigoDelReloj() as testigo:
+            resultado = _correr_la_demostracion(
+                pieza,
+                interpretar(pieza, PERFECTO, ultimo_compas=1),
+                PlanDePasada(ultimo_compas=1),
+                _puerto_libre(),
+                al_acabar=lambda veredicto, completada, informe=None: recibido.append(
+                    informe
+                ),
+                fondo=FondoDisponible((), pieza.tempo, ()),
+            )
 
-    resultado = _correr_la_demostracion(
-        pieza,
-        interpretar(pieza, PERFECTO, ultimo_compas=1),
-        PlanDePasada(ultimo_compas=1),
-        _puerto_libre(),
-        al_acabar=lambda veredicto, completada, informe=None: recibido.append(informe),
-        fondo=FondoDisponible((), pieza.tempo, ()),
+        assert resultado is not None
+        informe = recibido[0]
+        assert informe is not None
+        assert informe.muestras_escritas > 48000, (
+            "el fondo no sono: no se escribio ni un segundo"
+        )
+        assert informe.bloques_medidos > 20
+        assert informe.desfase_maximo_ms is not None
+        # La cota solo vale si NADA cayo fuera de lo medible: un bloque saturado o
+        # sin localizar es justo un desfase grande que la cifra no ve.
+        dentro = (
+            informe.bloques_saturados == 0
+            and informe.bloques_sin_localizar == 0
+            and abs(informe.desfase_maximo_ms) < 150.0
+        )
+        if dentro:
+            return
+        # Fuera de la cota con el equipo TRANQUILO es un defecto y se dice. Con el
+        # equipo parado no se ha medido el programa: se repite.
+        assert not testigo.sostuvo, (
+            f"el fondo se separa del cabezal y el equipo iba bien "
+            f"(peor espera +{testigo.peor_retraso_ms:.0f} ms): {informe}"
+        )
+        esperas.append(testigo.peor_retraso_ms)
+    pytest.skip(
+        "la maquina no sostuvo el tiempo real: las esperas se pasaron "
+        + ", ".join(f"{espera:.0f}" for espera in esperas)
+        + " ms, y asi el fondo se separa por el reloj y no por el programa"
     )
-
-    assert resultado is not None
-    informe = recibido[0]
-    assert informe is not None
-    assert informe.muestras_escritas > 48000, "el fondo no sono: no se escribio ni un segundo"
-    assert informe.bloques_medidos > 20
-    # La cota solo vale si NADA cayo fuera de lo medible: un bloque saturado o sin
-    # localizar es justo un desfase grande que la cifra no ve.
-    assert informe.bloques_saturados == 0 and informe.bloques_sin_localizar == 0
-    assert informe.desfase_maximo_ms is not None
-    assert abs(informe.desfase_maximo_ms) < 150.0
 
 
 def test_la_ventana_con_relleno_de_ceros_no_produce_localizaciones_falsas():

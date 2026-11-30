@@ -571,7 +571,7 @@ equivocaste.
 
 **El historial dura lo que dure el servidor.** Vive en memoria y **no se guarda en
 disco**: al parar el servidor se pierde. Es una decisión tomada a propósito, no
-una carencia por llenar. Además se guarda por **nombre** de pieza, así que dos
+una carencia por llenar; solo `--guardar-historial` lo escribe, si lo pides. Además se guarda por **nombre** de pieza, así que dos
 canciones distintas que se llamen igual comparten historial: es un empate
 declarado, y el precio de equivocarse es un «fallas el compás 19» de otra
 canción, no un dato perdido.

@@ -155,7 +155,8 @@ def main(argumentos: list[str] | None = None) -> int:
         else:
             print(
                 f"Todavía no hay historial en {pedido.ruta}.\n"
-                "Se crea solo, al cerrar la primera pasada."
+                "Se crea al cerrar la primera pasada, si arrancas con "
+                "`uv run guitarra --guardar-historial`."
             )
         return 0
 

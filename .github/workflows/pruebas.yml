@@ -22,7 +22,15 @@ jobs:
         # `-rs` deja a la vista los saltos: las pruebas de sesion completa corren
         # contra el reloj real y se SALTAN, diciendo la cadencia medida, si el
         # runner no sostiene el tiempo real (ver tests/test_gemelo_sesion_completa.py).
-        run: uv run pytest -q -rs
+        run: |
+          set -o pipefail
+          uv run pytest -q -rsfE | tee pruebas.log
+      - name: Nombrar lo que fallo
+        # Como anotacion, para que se lea sin abrir el registro entero.
+        if: failure()
+        run: |
+          [ -f pruebas.log ] || exit 0
+          grep -E '^(FAILED|ERROR) ' pruebas.log | sed 's/^/::error::/' || true
 
   interfaz:
     name: interfaz (React)

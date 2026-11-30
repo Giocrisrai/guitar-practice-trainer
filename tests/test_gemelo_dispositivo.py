@@ -205,25 +205,31 @@ def test_el_audio_entregado_no_va_por_delante_del_reloj():
     audio = _audio_de_juguete(muestras=FS)  # un segundo, para que la cuenta se vea
     captura, _ = _captura_del_gemelo(_interpretacion(audio))
 
+    # El techo se mide desde ANTES de abrir: el hilo del stream arranca su reloj
+    # dentro de `iniciar`, asi que medir desde despues le regalaba un adelanto que
+    # no es suyo. Medido bajo carga: 305 ms con 14848 muestras, 207 de mas.
+    antes = time.monotonic()
     assert captura.iniciar() is True
     arranque = time.monotonic()
     try:
         time.sleep(0.3)
         entregadas = captura.total_capturado
-        transcurrido = time.monotonic() - arranque
+        final = time.monotonic()
     finally:
         captura.detener()
 
-    techo = transcurrido * FS
+    transcurrido = final - arranque
+    techo = (final - antes) * FS
     assert entregadas <= techo, (
-        f"entrego {entregadas} muestras en {transcurrido:.3f} s, que son mas de las "
+        f"entrego {entregadas} muestras en {final - antes:.3f} s, que son mas de las "
         f"{techo:.0f} que caben en ese tiempo: el audio va por delante del reloj"
     )
     # El suelo se afloja hasta el 80% porque un arranque de hilo lento es normal;
     # lo que no es normal es el 60% que medimos con la espera por bloque.
-    assert entregadas >= 0.8 * techo, (
+    esperadas = transcurrido * FS
+    assert entregadas >= 0.8 * esperadas, (
         f"entrego {entregadas} muestras en {transcurrido:.3f} s y deberia haber "
-        f"entregado cerca de {techo:.0f}: el audio va por detras del reloj"
+        f"entregado cerca de {esperadas:.0f}: el audio va por detras del reloj"
     )
 
 
