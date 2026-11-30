@@ -19,10 +19,15 @@ import time
 PASO_S = 0.010
 
 # Por encima de esto el equipo no sostuvo el tiempo real. MEDIDO, 24 pasadas de cada
-# tipo con el equipo en reposo y con 16 y 24 procesos disputandole la CPU: todas las
-# que perdieron notas traian 118 ms o mas, y las que se salieron de la cota del
-# fondo, 50 o mas. 40 queda por debajo de todas.
-RETRASO_MAXIMO_MS = 40.0
+# tipo con el equipo en reposo y con 16 y 24 procesos disputandole la CPU. Son DOS
+# porque las pruebas aguantan distinto:
+#
+# * La sesion completa solo perdio notas con esperas de 118 ms o mas, y a 105 las
+#   reporto todas. Con 40 se saltaba en un equipo apenas cargado (esperas de 40 a
+#   85 ms): una prueba que casi nunca corre no vigila nada.
+# * El fondo se salio de su cota con 50 o mas.
+RETRASO_MAXIMO_DE_LA_SESION_MS = 100.0
+RETRASO_MAXIMO_DEL_FONDO_MS = 40.0
 
 
 class TestigoDelReloj:
@@ -43,9 +48,8 @@ class TestigoDelReloj:
         self._parar.set()
         self._hilo.join(timeout=1.0)
 
-    @property
-    def sostuvo(self) -> bool:
-        return self.peor_retraso_ms <= RETRASO_MAXIMO_MS
+    def sostuvo(self, retraso_maximo_ms: float) -> bool:
+        return self.peor_retraso_ms <= retraso_maximo_ms
 
     def _mirar(self) -> None:
         antes = time.monotonic()

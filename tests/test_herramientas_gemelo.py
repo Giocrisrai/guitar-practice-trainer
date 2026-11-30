@@ -75,7 +75,7 @@ from nucleo.piezas.voces_de_fondo import FondoDisponible, NotaDeFondo, VozDeFond
 from nucleo.sintesis import _abrir_stream_real
 from servidor.diagnostico import Diagnostico
 from servidor.piezas import voz_de_tu_parte
-from tests.testigo_del_reloj import TestigoDelReloj
+from tests.testigo_del_reloj import RETRASO_MAXIMO_DEL_FONDO_MS, TestigoDelReloj
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 
@@ -2121,7 +2121,7 @@ def test_una_pasada_de_verdad_con_fondo_captura_muestras_y_mide_el_desfase():
             return
         # Fuera de la cota con el equipo TRANQUILO es un defecto y se dice. Con el
         # equipo parado no se ha medido el programa: se repite.
-        assert not testigo.sostuvo, (
+        assert not testigo.sostuvo(RETRASO_MAXIMO_DEL_FONDO_MS), (
             f"el fondo se separa del cabezal y el equipo iba bien "
             f"(peor espera +{testigo.peor_retraso_ms:.0f} ms): {informe}"
         )

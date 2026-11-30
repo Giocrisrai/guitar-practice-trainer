@@ -77,7 +77,7 @@ from nucleo.piezas.estudio import PlanDePasada, SesionDeEstudio
 from servidor.configuracion import Configuracion
 from servidor.piezas import SesionCarril
 from servidor.sesion import Sesion
-from tests.testigo_del_reloj import TestigoDelReloj
+from tests.testigo_del_reloj import RETRASO_MAXIMO_DE_LA_SESION_MS, TestigoDelReloj
 
 # Las ocho notas de la escala: ninguna repetida y ningun acorde, asi que las ocho
 # son medibles y ninguna se excluye.
@@ -362,7 +362,9 @@ def _correr_la_sesion_a_tiempo_real(pieza, interpretacion: Interpretacion) -> Pa
             viva = _correr_la_sesion_entera(pieza, interpretacion)
         # Las DOS: la cadencia es una MEDIA y un paron suelto no la mueve. Medido:
         # 28,1 ms de media, o sea «sana», con un paron de 303 ms y tres notas perdidas.
-        if viva.cadencia_ms <= CADENCIA_MAXIMA_PARA_MEDIR_MS and testigo.sostuvo:
+        if viva.cadencia_ms <= CADENCIA_MAXIMA_PARA_MEDIR_MS and testigo.sostuvo(
+            RETRASO_MAXIMO_DE_LA_SESION_MS
+        ):
             return viva
         cadencias.append(
             f"{viva.cadencia_ms:.1f} (peor espera +{testigo.peor_retraso_ms:.0f} ms)"
