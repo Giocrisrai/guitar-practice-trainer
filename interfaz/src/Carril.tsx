@@ -12,6 +12,16 @@ import {
   yDeLaLineaDeAtaque,
   type LienzoCarril,
 } from "./geometriaCarril";
+import {
+  anticipacion,
+  apagadoDeLaPerdida,
+  faseDelImpacto,
+  impactosNuevos,
+  impactosVivos,
+  latido,
+  salidaExponencial,
+  type Impacto,
+} from "./efectosCarril";
 import { ControlesEstudio } from "./ControlesEstudio";
 import { SelectorDeAcordes } from "./SelectorDeAcordes";
 import type { PerfilAfinacion } from "./tipos";
@@ -111,6 +121,35 @@ const ALFA_LIGADURA = 0.6;
  */
 const SEPARACION_LIGADURA_PX = 5;
 const GROSOR_LIGADURA_PX = 3;
+
+/**
+ * El radio que alcanza el anillo de un impacto, en fraccion del ancho del carril
+ * de una cuerda.
+ *
+ * 0,9 lo deja justo por dentro del carril vecino: un anillo que se metiera en el
+ * de al lado diria que sono la cuerda de al lado, que es la unica cosa que este
+ * efecto no puede permitirse decir mal.
+ */
+const RADIO_IMPACTO = 0.9;
+/** Lo que se levanta una cabeza inminente, en pixeles. Pequeño a proposito: es
+ * un aviso, no un salto. */
+const LEVANTE_ANTICIPACION_PX = 3;
+/** Lo que se ensancha el halo de la linea de ataque en el pulso, en pixeles. */
+const ENSANCHE_DEL_LATIDO_PX = 6;
+/** Cuanto llega a aclararse la linea entre un pulso y el siguiente. */
+const ALFA_DEL_LATIDO = 0.22;
+/** Lo gris que acaba una nota perdida: no negra, que seria desaparecer. */
+const COLOR_FALLO = "#9aa3af";
+const COLOR_PERDIDA = "#4a5260";
+/** Hasta donde sube la luz del acierto, en fraccion del carril. */
+const ALTO_LUZ = 0.38;
+/** El grosor del anillo del impacto, en pixeles, al nacer. */
+const GROSOR_IMPACTO_PX = 3;
+/** Cuanta fuerza pierde el impacto de una nota FALLADA.
+ *
+ * Fallar es informacion y se acusa, pero el premio es del acierto: si el fallo
+ * destellara igual, el carril premiaria cualquier cosa que suene. */
+const FUERZA_DEL_FALLO = 0.5;
 
 const TEXTO_CLASIFICACION: Record<Clasificacion, string> = {
   a_tiempo: "a tiempo",
@@ -251,7 +290,11 @@ function pintarCuadro(
   pieza: Pieza,
   estado: EstadoEstudio | null,
   instanteS: number,
-  indices: Map<NotaDePieza, number>
+  indices: Map<NotaDePieza, number>,
+  impactos: readonly Impacto[] = [],
+  movimientoReducido = false,
+  relojPantallaS = instanteS,
+  enMarcha = true
 ): void {
   contexto.fillStyle = COLOR_FONDO;
   contexto.fillRect(0, 0, lienzo.ancho, lienzo.alto);
@@ -287,6 +330,14 @@ function pintarCuadro(
     (estado?.tocadas ?? []).map((tocada) => [tocada.indice, tocada])
   );
 
+  // EL PULSO. La linea respira con el compas, que se sabe porque el tempo se
+  // sabe: es lo que la convierte en un metronomo que se VE, y lo que permite
+  // anticipar en vez de reaccionar. Con movimiento reducido no late: es el unico
+  // efecto de los cinco que no confirma nada, solo anuncia, asi que es el
+  // primero que se va cuando alguien pide menos movimiento.
+  const pulsosPorSegundo = movimientoReducido || !enMarcha ? 0 : tempoParaDibujar(pieza, estado) / 60;
+  const fuerzaDelLatido = latido(instanteS, pulsosPorSegundo);
+
   contexto.textAlign = "center";
   contexto.textBaseline = "middle";
   const tempoEfectivo = tempoParaDibujar(pieza, estado);
@@ -311,8 +362,27 @@ function pintarCuadro(
     const distancia = Math.min(Math.max((lineaAtaque - rectangulo.y) / lineaAtaque, 0), 1);
     contexto.globalAlpha = 1 - DESVANECIDO_MAXIMO * distancia;
 
-    const colorNota =
-      tocada === undefined ? colorDeCuerda(nota.cuerda) : colorDeDesviacion(tocada);
+    // LO PERDIDO. Una nota que cruzo la linea y NO se cobro se apaga hacia el
+    // gris, pero solo cuando ya no puede cobrarse (GRACIA_DE_LA_PERDIDA_S).
+    const segundosPasados = ((rectangulo.y - lineaAtaque) / lineaAtaque) * VENTANA_VISIBLE_S;
+    const perdida =
+      tocada === undefined && rectangulo.y > lineaAtaque
+        ? apagadoDeLaPerdida(segundosPasados)
+        : 0;
+
+    const colorBase =
+      tocada === undefined
+        ? colorDeCuerda(nota.cuerda)
+        : colorDeTocada(tocada, nota.cuerda);
+    const colorNota = perdida > 0 ? mezclar(colorBase, COLOR_PERDIDA, perdida) : colorBase;
+
+    // LA ANTICIPACION. Lo inminente se levanta antes de llegar. Sin esto, una
+    // nota que esta a punto de sonar y una que viene de lejos se diferenciaban
+    // solo en lo tenue, y el mecanismo del carril es anticipar, no reaccionar.
+    // Se levanta hacia ARRIBA y no hacia el ataque: mover el borde de ataque
+    // mentiria sobre cuando suena, que es la regla de todo este dibujo.
+    const segundosHasta = ((lineaAtaque - rectangulo.y) / lineaAtaque) * VENTANA_VISIBLE_S;
+    const aviso = movimientoReducido ? 0 : anticipacion(segundosHasta);
 
     // CABEZA Y COLA.
     //
@@ -325,7 +395,7 @@ function pintarCuadro(
     // La cabeza mide siempre lo mismo y va pegada al borde de ataque; la cola es
     // el resto, mas estrecha y mas tenue. Una nota corta no tiene cola y se pinta
     // exactamente como antes: esto no cambia el carril monofonico.
-    const altoCabeza = Math.min(alto, ALTO_CABEZA_PX);
+    const altoCabeza = Math.min(alto, ALTO_CABEZA_PX) + aviso * LEVANTE_ANTICIPACION_PX;
     const arribaCabeza = rectangulo.y - altoCabeza;
     if (alto > altoCabeza) {
       const anchoCola = Math.max(ancho * FRACCION_COLA, 2);
@@ -342,6 +412,20 @@ function pintarCuadro(
     contexto.fillStyle = colorNota;
     dibujarNota(contexto, x, arribaCabeza, ancho, altoCabeza);
     contexto.fill();
+
+    // El contorno de lo inminente, del color de la cuerda y cada vez mas opaco.
+    // El levante solo son tres pixeles -es un aviso, no un salto- asi que sin
+    // esto apenas se notaria; el contorno es lo que lo hace legible de reojo,
+    // que es como se mira el carril cuando tienes las manos ocupadas.
+    if (aviso > 0) {
+      contexto.save();
+      contexto.globalAlpha = contexto.globalAlpha * aviso;
+      contexto.strokeStyle = colorNota;
+      contexto.lineWidth = 1 + aviso * 2;
+      dibujarNota(contexto, x, arribaCabeza, ancho, altoCabeza);
+      contexto.stroke();
+      contexto.restore();
+    }
 
     if (tocada !== undefined) {
       contexto.strokeStyle = COLOR_BORDE_TOCADA;
@@ -398,9 +482,13 @@ function pintarCuadro(
     [5, 0.2],
     [2, 1],
   ] as const) {
-    contexto.globalAlpha = alfa;
+    // El halo exterior es el que late; el trazo de 2 px de dentro no, porque es
+    // la referencia de DONDE esta la linea y una referencia que cambia de sitio
+    // deja de servir. O sea: late la presencia, no la posicion.
+    const esElHalo = grosor > 2;
+    contexto.globalAlpha = esElHalo ? alfa + ALFA_DEL_LATIDO * fuerzaDelLatido : alfa;
     contexto.strokeStyle = COLOR_LINEA_ATAQUE;
-    contexto.lineWidth = grosor;
+    contexto.lineWidth = esElHalo ? grosor + ENSANCHE_DEL_LATIDO_PX * fuerzaDelLatido : grosor;
     contexto.beginPath();
     contexto.moveTo(0, lineaAtaque);
     contexto.lineTo(lienzo.ancho, lineaAtaque);
@@ -415,6 +503,117 @@ function pintarCuadro(
     contexto.fillRect(i * anchoCarril + MARGEN_CARRIL_PX, lineaAtaque - 1, 
       Math.max(anchoCarril - 2 * MARGEN_CARRIL_PX, 1), 3);
   }
+
+  // EL IMPACTO, el ultimo de todo para que nada lo tape. Es el momento focal:
+  // el carril entero existe para este instante, y hasta ahora no pasaba nada en
+  // el. Ver la cabecera de `efectosCarril.ts`.
+  for (const impacto of impactos) {
+    pintarImpacto(contexto, impacto, relojPantallaS, anchoCarril, lineaAtaque, movimientoReducido);
+  }
+}
+
+/**
+ * Un impacto: luz por el carril de su cuerda y una onda sobre la linea.
+ * Sin `shadowBlur`, que se recalcula por trazo y por cuadro.
+ *
+ * CON MOVIMIENTO REDUCIDO NO SE ABRE, pero SIGUE HABIENDO IMPACTO: un disco
+ * quieto que aparece y se apaga en el carril de su cuerda. Menos movimiento no
+ * es menos informacion, y esta es la confirmacion de que el programa te oyo: es
+ * lo ultimo que se puede quitar.
+ */
+function pintarImpacto(
+  contexto: CanvasRenderingContext2D,
+  impacto: Impacto,
+  instanteS: number,
+  anchoCarril: number,
+  lineaAtaque: number,
+  movimientoReducido: boolean
+): void {
+  const fase = faseDelImpacto(impacto, instanteS);
+  if (fase === null) return;
+  const avance = salidaExponencial(fase);
+  // Se va apagando con el cuadrado de lo que le queda: lineal deja un anillo
+  // gris flotando al final, que parece un defecto y no un rastro.
+  const fuerza = Math.pow(1 - fase, 2) * (impacto.acertada ? 1 : FUERZA_DEL_FALLO);
+  const centroX = (impacto.cuerda - 0.5) * anchoCarril;
+  const radioMaximo = (anchoCarril / 2) * RADIO_IMPACTO;
+
+  contexto.save();
+  contexto.strokeStyle = impacto.color;
+  contexto.fillStyle = impacto.color;
+
+  if (movimientoReducido) {
+    contexto.globalAlpha = fuerza * 0.7;
+    contexto.beginPath();
+    contexto.arc(centroX, lineaAtaque, radioMaximo * 0.6, 0, Math.PI * 2);
+    contexto.fill();
+    contexto.restore();
+    return;
+  }
+
+  // La columna de luz que sube por el carril: se ve de reojo, que es como se mira
+  // con las manos ocupadas. Solo el acierto la enciende.
+  if (impacto.acertada) {
+    const altoLuz = lineaAtaque * ALTO_LUZ;
+    const x = (impacto.cuerda - 1) * anchoCarril;
+    const luz = contexto.createLinearGradient(0, lineaAtaque, 0, lineaAtaque - altoLuz);
+    luz.addColorStop(0, impacto.color);
+    luz.addColorStop(1, `${impacto.color}00`);
+    contexto.globalAlpha = fuerza * 0.6;
+    contexto.fillStyle = luz;
+    contexto.fillRect(x, lineaAtaque - altoLuz, anchoCarril, altoLuz);
+
+    // El filo de la linea, blanco al golpear: da el peso sin tapar el traste.
+    contexto.globalAlpha = fuerza;
+    contexto.fillStyle = COLOR_LINEA_ATAQUE;
+    contexto.fillRect(x + MARGEN_CARRIL_PX, lineaAtaque - 2, anchoCarril - 2 * MARGEN_CARRIL_PX, 4);
+  }
+
+  // La onda, achatada sobre la linea para leerse en el plano del carril.
+  for (const [escala, alfa] of [
+    [1, 1],
+    [0.72, 0.4],
+  ] as const) {
+    contexto.globalAlpha = fuerza * alfa;
+    contexto.lineWidth = GROSOR_IMPACTO_PX * (1 - fase * 0.6);
+    contexto.beginPath();
+    const radio = radioMaximo * avance * escala;
+    contexto.ellipse(centroX, lineaAtaque, radio, radio * 0.42, 0, 0, Math.PI * 2);
+    contexto.stroke();
+  }
+  contexto.restore();
+}
+
+/**
+ * El color de una nota cobrada. Si se acerto pero no hay altura que medir -las
+ * cuerdas de un acorde- es el de su CUERDA: el gris de «sin medir» se confundia
+ * con el de una perdida.
+ */
+function colorDeTocada(tocada: NotaTocada, cuerda: number): string {
+  return tocada.acertada && tocada.cents === null
+    ? colorDeCuerda(cuerda)
+    : colorDeDesviacion(tocada);
+}
+
+/**
+ * Dos colores hexadecimales mezclados, `peso` de 0 (el primero) a 1 (el segundo).
+ *
+ * Hace falta porque una nota perdida no cambia de color: se va APAGANDO hacia el
+ * gris, y eso es un punto intermedio. Bajarle el alfa en vez de mezclar no sirve:
+ * sobre la estela oscura, menos alfa es menos visible, no mas gris, y lo que hay
+ * que decir es «esta sono mal», no «esta casi no esta».
+ */
+function mezclar(desde: string, hasta: string, peso: number): string {
+  const canal = (color: string, inicio: number) => parseInt(color.slice(inicio, inicio + 2), 16);
+  const t = Math.min(Math.max(peso, 0), 1);
+  const componente = (inicio: number) => {
+    const a = canal(desde, inicio);
+    const b = canal(hasta, inicio);
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return 0;
+    return Math.round(a + (b - a) * t);
+  };
+  const hex = (valor: number) => valor.toString(16).padStart(2, "0");
+  return `#${hex(componente(1))}${hex(componente(3))}${hex(componente(5))}`;
 }
 
 /** El contorno de una nota: un rectangulo de esquinas redondeadas.
@@ -671,6 +870,32 @@ export function Carril({ peticion = null }: PropiedadesCarril) {
     const lienzo = lienzoRef.current;
     if (lienzo === null) return;
 
+    /**
+     * Si el usuario pidió menos movimiento. Se pregunta UNA vez al arrancar el
+     * bucle y no en cada cuadro: `matchMedia` en sesenta cuadros por segundo es
+     * trabajo regalado, y quien cambia esa preferencia a mitad de una pasada
+     * reinicia el bucle de todos modos (cambia `dibujando`).
+     *
+     * `matchMedia` no existe en jsdom sin configurarlo, así que se degrada a
+     * «sin reducir»: ninguna prueba se queda sin dibujar por esto.
+     */
+    const movimientoReducido =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    /**
+     * Los impactos vivos y los índices ya acusados.
+     *
+     * Viven en el efecto y no en el estado de React a propósito: cambian a 60 Hz
+     * y un `setState` por cuadro volvería a renderizar el componente entero
+     * sesenta veces por segundo para dibujar un anillo. Es la misma razón por la
+     * que el instante no vive en el estado.
+     */
+    let impactos: Impacto[] = [];
+    const acusadas = new Set<number>();
+    let sembrado = false;
+    let instanteAnteriorS = Number.NaN;
+
     // La marca que da `requestAnimationFrame` es de la misma línea temporal que
     // `performance.now()`, así que sirve tal cual para preguntarle el instante
     // al reloj: no hace falta -ni debe- consultar el tiempo otra vez aquí.
@@ -678,13 +903,61 @@ export function Carril({ peticion = null }: PropiedadesCarril) {
       cuadro = requestAnimationFrame(dibujar);
       const preparado = prepararLienzo(lienzo);
       if (preparado === null) return;
+      const instanteS = instante(ahoraLocal);
+      // Los impactos van con el reloj de PANTALLA: el de la pasada se congela en
+      // la cuenta atras y los dejaba encendidos hasta que volvia a correr.
+      const relojPantallaS = ahoraLocal / 1000;
+      const enMarcha = instanteS !== instanteAnteriorS;
+      instanteAnteriorS = instanteS;
+      const estado = estadoRef.current;
+
+      // Los impactos se descubren comparando con lo ya acusado, porque el estado
+      // sigue trayendo `tocadas` en cada paquete mientras dure la vuelta: sin
+      // esto, cada nota destellaría treinta veces por segundo.
+      //
+      // Lo que deja de estar en `tocadas` (vuelta nueva, salto) se olvida, para
+      // que pueda volver a impactar.
+      const tocadasAhora = estado?.tocadas ?? [];
+      const presentes = new Set(tocadasAhora.map((t) => t.indice));
+      for (const indice of acusadas) if (!presentes.has(indice)) acusadas.delete(indice);
+      if (!sembrado && estado !== null) {
+        // Lo ya tocado al arrancar el bucle (recarga, cambio de vista) no acaba
+        // de ocurrir: sin sembrarlo, destellaria todo a la vez.
+        sembrado = true;
+        for (const indice of presentes) acusadas.add(indice);
+      }
+      if (tocadasAhora.length > 0) {
+        const nuevos = impactosNuevos(
+          tocadasAhora.map((t) => ({
+            indice: t.indice,
+            cuerda: pieza.notas[t.indice]?.cuerda ?? 1,
+            acertada: t.acertada,
+          })),
+          acusadas,
+          relojPantallaS,
+          (indice) => {
+            const tocada = tocadasAhora.find((t) => t.indice === indice);
+            const cuerda = pieza.notas[indice]?.cuerda ?? 1;
+            if (tocada === undefined) return colorDeCuerda(cuerda);
+            return tocada.acertada ? colorDeTocada(tocada, cuerda) : COLOR_FALLO;
+          }
+        );
+        for (const nuevo of nuevos) acusadas.add(nuevo.indice);
+        if (nuevos.length > 0) impactos = [...impactos, ...nuevos];
+      }
+      impactos = impactosVivos(impactos, relojPantallaS);
+
       pintarCuadro(
         preparado.contexto,
         { ancho: preparado.ancho, alto: preparado.alto, cuerdas },
         pieza,
-        estadoRef.current,
-        instante(ahoraLocal),
-        indices
+        estado,
+        instanteS,
+        indices,
+        impactos,
+        movimientoReducido,
+        relojPantallaS,
+        enMarcha
       );
     });
 
