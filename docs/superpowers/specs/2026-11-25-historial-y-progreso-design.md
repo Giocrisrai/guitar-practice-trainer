@@ -315,6 +315,20 @@ gemelo puede verificar que la aritmética no revienta y que una serie construida
 a mano se lee bien, pero **no puede verificar que la medida detecta progreso
 real**. Eso lo decide el usuario practicando semanas. Está en §6 y en el alcance.
 
+### 4.4.1 Lo que cambió al construirlo
+
+**DECISIÓN MÍA, las tres:**
+
+- **Las proporciones usan la media, no la mediana.** Con una o dos notas por compás
+  la mediana salta de 0 a 1 con dispersión cero: un músico simulado que no cambia
+  salía «cambiado» hasta en el 6 % de las medidas. Con la media y su error binomial
+  baja al 2 % o menos. El desfase sí usa la mediana.
+- **N = 8 y K = 2,5**, elegidos solo por cuánto se equivocan con ruido simulado. No
+  están calibrados con nadie tocando. El precio: hacen falta 16 pasadas, y un compás
+  de una o dos notas rara vez llegará a nombrarse.
+- **Solo entran los últimos 90 días.** De lo anterior el recorte guarda la *mejor* del
+  día, y compararla con todas las de hoy diría «empeoraste» a quien toca igual.
+
 ### 4.5 Qué practicar hoy
 
 Derivado, no inventado: los compases de la pieza ordenados por lo que peor va,
@@ -417,7 +431,7 @@ terminal sin abrir el navegador.
 | La herramienta de terminal | hecho |
 | El enganche al cierre de vuelta, con su cola | hecho |
 | `GET /api/historial` | hecho |
-| La medida de progreso (§4.4) | **falta** |
+| La medida de progreso (§4.4) | hecho, en la terminal (ver §4.4.1) |
 | La propuesta de tramo sobre `peores_compases` (§4.5) | **falta** |
 | La pantalla (§4.7) | **falta** |
 

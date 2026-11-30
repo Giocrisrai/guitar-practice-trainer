@@ -432,20 +432,49 @@ def test_la_herramienta_dice_cuantas_pasadas_hay_en_cada_serie(tmp_path, capsys)
     assert "1 pasada(s)" in salida, "no dijo que la otra tiene una"
 
 
-def test_la_herramienta_no_dice_que_mide_progreso(tmp_path, capsys):
-    """ESTO es la prueba que importa de la herramienta.
-
-    El anti objetivo del diseño es que el historial mienta sobre el progreso. Una
-    herramienta que imprime dos numeros seguidos invita a leer una tendencia, asi
-    que tiene que decir en voz alta que no la ha medido: la medida honesta
-    descarta las diferencias por debajo del ruido, y eso no esta construido.
-    """
+def _salida_del_visor(pasadas, tmp_path, capsys) -> str:
     from herramientas.ver_historial import main
 
     ruta = tmp_path / "historial.json"
-    guardar(Historial(pasadas=(registro(),)), ruta)
+    guardar(Historial(pasadas=tuple(pasadas)), ruta)
     assert main(["--ruta", str(ruta)]) == 0
-    assert "NO mide progreso" in capsys.readouterr().out
+    return capsys.readouterr().out
+
+
+def _serie(antes: int, ahora: int) -> list[RegistroDePasada]:
+    """Dieciseis pasadas de hoy: ocho con `antes` limpias y ocho con `ahora`."""
+    comienzo = datetime.now() - timedelta(days=1)
+    return [
+        registro(
+            instante=comienzo + timedelta(minutes=k), limpias=antes if k < 8 else ahora
+        )
+        for k in range(16)
+    ]
+
+
+def test_la_herramienta_no_insinua_progreso_con_una_pasada(tmp_path, capsys):
+    """ESTO es la prueba que importa de la herramienta: el anti objetivo del diseño
+    es que el historial mienta sobre el progreso."""
+    salida = _salida_del_visor([_serie(2, 2)[0]], tmp_path, capsys)
+    assert "todavía no se puede decir (1 de 16 pasadas)" in salida
+    assert "NO están\ncalibrados" in salida
+
+
+def test_la_herramienta_nombra_lo_que_cambio(tmp_path, capsys):
+    salida = _salida_del_visor(_serie(0, 2), tmp_path, capsys)
+    assert "compás 1: mejor, 0% → 100% a tiempo" in salida
+
+
+def test_la_herramienta_calla_lo_que_no_cambio(tmp_path, capsys):
+    salida = _salida_del_visor(_serie(2, 2), tmp_path, capsys)
+    assert "ningún cambio por encima del ruido" in salida
+
+
+def test_la_herramienta_no_mide_lo_que_el_recorte_adelgazo(tmp_path, capsys):
+    vieja = registro(instante=datetime.now() - timedelta(days=DIAS_COMPLETOS + 5))
+    assert "no hay nada reciente que medir" in _salida_del_visor(
+        [vieja], tmp_path, capsys
+    )
 
 
 def test_una_pasada_sin_notas_medibles_no_divide_por_cero(tmp_path, capsys):

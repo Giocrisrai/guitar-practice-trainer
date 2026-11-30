@@ -9,19 +9,25 @@ tiene que poder leerse sin el programa. El archivo es JSON indentado y se puede
 abrir con cualquier editor; esto es para cuando lo que se quiere es la foto, no
 el archivo.
 
-**NO mide progreso.** Esa medida tiene su propia aritmética y su propia
-honestidad —solo se comparan pasadas del mismo tramo al mismo tempo, y una
-diferencia por debajo del ruido no se nombra (§4.4)— y todavía no está
-construida. Lo que esto hace es enseñar lo que hay guardado, agrupado por lo que
-*sería* comparable, para que se vea si hay serie con la que comparar.
+Enseña lo guardado agrupado por lo comparable y, debajo de cada serie, qué
+compases han cambiado de verdad. La aritmética vive en
+`nucleo/historial/progreso.py`: si la diferencia no supera el ruido de las propias
+pasadas, no se nombra; y si faltan pasadas, se dice cuántas.
 """
 
 import argparse
 import sys
 from collections import defaultdict
+from datetime import datetime
 from pathlib import Path
 
-from nucleo.historial.registro import DIAS_COMPLETOS, RegistroDePasada, cargar
+from nucleo.historial.progreso import PASADAS_POR_LADO, CambioDelCompas, progreso
+from nucleo.historial.registro import (
+    DIAS_COMPLETOS,
+    Historial,
+    RegistroDePasada,
+    cargar,
+)
 
 RUTA_POR_DEFECTO = Path(__file__).resolve().parent.parent / "historial.json"
 
@@ -75,7 +81,39 @@ def describir_el_tramo(pasada: RegistroDePasada) -> str:
     return f"{compases} al {pasada.factor_tempo * 100:.0f}%"
 
 
-def imprimir(pasadas: tuple[RegistroDePasada, ...], con_compases: bool) -> None:
+def describir_el_cambio(cambio: CambioDelCompas) -> str:
+    if cambio.medida == "desfase":
+        cifras = f"{cambio.antes:+.0f} ms → {cambio.ahora:+.0f} ms de desfase"
+    else:
+        cifras = f"{cambio.antes * 100:.0f}% → {cambio.ahora * 100:.0f}% {cambio.medida}"
+    return f"compás {cambio.numero}: {cambio.veredicto}, {cifras}"
+
+
+def imprimir_el_progreso(
+    serie: list[RegistroDePasada], clave: tuple, ahora: datetime
+) -> None:
+    """Lo que cambió en una serie, o por qué todavía no se puede decir."""
+    cambios = progreso(Historial(tuple(serie)), clave, ahora)
+    medidos = [c for c in cambios if c.veredicto != "faltan pasadas"]
+    nombrados = [c for c in medidos if c.veredicto != "sin cambio"]
+    if not cambios:
+        print("    progreso: no hay nada reciente que medir")
+    elif not medidos:
+        # El que MÁS tiene: es el primero del que se podrá decir algo.
+        tiene = max(c.pasadas for c in cambios)
+        print(
+            f"    progreso: todavía no se puede decir "
+            f"({tiene} de {2 * PASADAS_POR_LADO} pasadas)"
+        )
+    elif not nombrados:
+        print("    progreso: ningún cambio por encima del ruido")
+    for cambio in nombrados:
+        print(f"    progreso: {describir_el_cambio(cambio)}")
+
+
+def imprimir(
+    pasadas: tuple[RegistroDePasada, ...], con_compases: bool, ahora: datetime
+) -> None:
     por_pieza: dict[tuple[str, str], list[RegistroDePasada]] = defaultdict(list)
     for pasada in pasadas:
         por_pieza[(pasada.nombre_de_la_pieza, pasada.huella)].append(pasada)
@@ -131,6 +169,7 @@ def imprimir(pasadas: tuple[RegistroDePasada, ...], con_compases: bool) -> None:
                         f"{compas.limpias}/{compas.medibles} limpias, "
                         f"{compas.acertadas}/{compas.escritas} acertadas, {desfase}"
                     )
+            imprimir_el_progreso(serie, clave, ahora)
 
 
 def main(argumentos: list[str] | None = None) -> int:
@@ -165,11 +204,12 @@ def main(argumentos: list[str] | None = None) -> int:
         f"Se guardan enteros los últimos {DIAS_COMPLETOS} días; de lo anterior, la "
         "mejor pasada de cada día."
     )
-    imprimir(historial.pasadas, con_compases=pedido.compases)
+    imprimir(historial.pasadas, con_compases=pedido.compases, ahora=datetime.now())
     print(
-        "\nEsto NO mide progreso: solo enseña lo guardado, agrupado por lo que sería\n"
-        "comparable (misma pieza, mismo tramo, mismo tempo). La medida de progreso\n"
-        "tiene su propia aritmética y todavía no está construida."
+        f"\nEl progreso compara las últimas {PASADAS_POR_LADO} pasadas con las "
+        f"{PASADAS_POR_LADO} anteriores, del mismo tramo\n"
+        "y al mismo tempo, y calla lo que no supera el ruido. Sus umbrales NO están\n"
+        "calibrados con sesiones reales, y en una misma tarde también cuenta calentar."
     )
     print(
         "«a tiempo» deja fuera los compases con acordes, donde el ritmo se mide una\n"

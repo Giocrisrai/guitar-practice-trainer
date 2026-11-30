@@ -1016,9 +1016,10 @@ foto engaña en los dos sentidos. La primera versión daba solo «limpio» y al
 gemelo principiante, que fallaba una cuerda de cinco y llegaba 650 ms tarde, le
 decía **«100,0 % limpio»**.
 
-**No mide progreso todavía**, y lo dice en voz alta cada vez. Esa medida tiene su
-propia aritmética —solo compara pasadas del mismo tramo al mismo tempo, y una
-diferencia por debajo del ruido no se nombra— y está en el diseño sin construir.
+Debajo de cada serie dice **qué compases han cambiado de verdad**: compara las
+últimas 8 pasadas con las 8 anteriores, del mismo tramo y al mismo tempo, y calla
+lo que no supera el ruido. Con menos de 16 pasadas contesta «todavía no se puede
+decir». Sus umbrales **no están calibrados** con sesiones reales.
 
 Solo hay algo que ver si arrancas con `uv run guitarra --guardar-historial`.
 
@@ -1145,8 +1146,8 @@ tarde hace diez días y ahora 40», que es la frase que hace volver a sentarse.
 escritura atómica, el recorte, y que un historial corrupto se aparte en vez de
 borrarse—; el enganche al cierre de cada vuelta, con su cola y su hilo
 (`servidor/historial.py`), para que escribir no dé tirones en la pantalla; y
-`GET /api/historial`. **Falta:** la medida de progreso, la propuesta de tramo y
-la pantalla.
+`GET /api/historial`; y la medida de progreso, en la terminal. **Falta:** la
+propuesta de tramo y la pantalla.
 
 **Guardar está apagado por defecto.** Se activa con
 `uv run guitarra --guardar-historial`; sin eso no se escribe nada en disco.
