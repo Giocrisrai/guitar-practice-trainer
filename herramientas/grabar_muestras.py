@@ -34,7 +34,7 @@ MENSAJE_NO_INTERACTIVO = (
     "o una entrada redirigida).\n"
     "\n"
     "Abre una ventana de Terminal y ejecuta ahí:\n"
-    "  cd /Users/giocrisraigodoy/Documents/proyecto_musica && "
+    "  cd <carpeta del repositorio> && "
     "uv run python -m herramientas.grabar_muestras"
 )
 
