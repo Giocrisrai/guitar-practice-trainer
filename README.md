@@ -1,16 +1,41 @@
-# guitar-practice-trainer
+# Guitar Practice Trainer
+
+Free, open-source guitar practice software for macOS: plug in a Rocksmith Real Tone USB cable and get a tuner, graded exercises and a play-along lane for your own songs. For guitarists who own the cable and want practice feedback without a game around it.
 
 [![pruebas](https://github.com/Giocrisrai/guitar-practice-trainer/actions/workflows/pruebas.yml/badge.svg)](https://github.com/Giocrisrai/guitar-practice-trainer/actions/workflows/pruebas.yml)
-![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
 ![Python 3.13](https://img.shields.io/badge/python-3.13-3670A0?style=flat-square&logo=python&logoColor=white)
 ![React 19](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)
 ![macOS](https://img.shields.io/badge/platform-macOS-lightgrey?style=flat-square&logo=apple)
 
-> **English:** Free software to practice guitar on macOS with the Rocksmith Real Tone USB cable. Real-time pitch detection drives a tuner and fretboard monitor, monophonic exercises (scales, arpeggios, intervals, sight-reading) graded on note, intonation and tempo, and a play-along lane for full pieces. Python audio core + React 19 interface. Not affiliated with Ubisoft. Documentation below is in Spanish.
+![Demo: the tuner follows the notes live, then the play-along lane scrolls the piece string by string](docs/media/demo.webp)
 
-![Demo: el afinador sigue las notas en vivo y el carril corrige cada nota de la pieza, con vista de tablatura y pentagrama](docs/media/demo.gif)
+*Recorded with the digital twin: a synthetic guitarist plays into the input where the cable would go, so no guitar or microphone was involved.*
 
-> El video se grabó con el gemelo digital (`uv run python -m herramientas.gemelo`): un guitarrista sintético toca por donde entra el cable, sin guitarra ni micrófono.
+- **Tuner and fretboard monitor** driven by real-time pitch detection.
+- **Exercises** (scales, arpeggios, intervals, sight-reading, chord changes) graded on note, intonation and timing.
+- **Play-along lane** for Guitar Pro, MusicXML, MIDI and text-tab files, with bar loops, adjustable tempo and the piece playing in the background.
+- **"What to practice"**: after each run it proposes the bars that went worst.
+
+Python audio core (NumPy/SciPy, FastAPI) and a React 19 interface. Not affiliated with Ubisoft.
+
+## Quickstart: try it without a guitar
+
+Needs macOS, [uv](https://docs.astral.sh/uv/), Node 22+ with [pnpm](https://pnpm.io/), and PortAudio (`brew install portaudio`).
+
+```bash
+git clone https://github.com/Giocrisrai/guitar-practice-trainer
+cd guitar-practice-trainer
+uv sync
+(cd interfaz && pnpm install && pnpm build)
+uv run python -m herramientas.gemelo
+```
+
+Open `http://127.0.0.1:8420` as soon as the address is printed: the digital twin plays the built-in demo piece for about 30 seconds and you can watch the tuner and the lane react. With the cable plugged in, run `uv run guitarra` instead (it opens the browser for you). Tests: `uv run pytest` and `cd interfaz && pnpm test`.
+
+## Documentación (español)
+
+The rest of this document is in Spanish.
 
 Software libre para practicar guitarra en macOS con el cable Rocksmith Real Tone.
 Etapa 1: afinador y monitor de notas en el mástil. Etapa 2a: ejercicios
