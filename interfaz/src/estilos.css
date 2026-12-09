@@ -1,8 +1,13 @@
 :root {
+  /* Controles nativos (selector de archivo, casillas, deslizadores, botones sin
+     estilo propio) en su variante oscura, para que no salgan blancos. */
+  color-scheme: dark;
   --fondo: #14161a;
   --panel: #1d2026;
   --texto: #e6e8eb;
-  --tenue: #7d848f;
+  /* Texto secundario. #8f96a1 y no el #7d848f de antes: aquel no llegaba al
+     4.5:1 de WCAG AA sobre --panel ni sobre el fondo ámbar de los avisos. */
+  --tenue: #8f96a1;
   --afinada: #34d17a;
   --desviada: #e8a33d;
   --borde: #2b2f37;
@@ -15,6 +20,10 @@
 
 * { box-sizing: border-box; }
 
+/* Foco de teclado visible y del mismo color en toda la aplicación. Las reglas
+   más específicas de abajo (selector de acordes, carril, práctica) lo repiten. */
+:focus-visible { outline: 2px solid var(--afinada); outline-offset: 2px; }
+
 body {
   margin: 0;
   background: var(--fondo);
@@ -25,16 +34,19 @@ body {
 .aplicacion { max-width: 960px; margin: 0 auto; padding: 16px; }
 
 .cabecera {
-  display: flex; align-items: center; gap: 16px;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 16px;
   padding-bottom: 12px; border-bottom: 1px solid var(--borde);
 }
 .titulo { font-weight: 600; letter-spacing: 0.02em; }
-.modulos { display: flex; gap: 8px; }
+.modulos { display: flex; flex-wrap: wrap; gap: 8px; }
 .modulo {
   background: var(--panel); color: var(--texto); border: 1px solid var(--borde);
   border-radius: 8px; padding: 6px 12px; cursor: pointer; font-size: 14px;
 }
-.modulo.activo { border-color: var(--afinada); }
+.modulo.activo {
+  border-color: var(--afinada);
+  background: color-mix(in srgb, var(--afinada) 14%, var(--panel));
+}
 .modulo:disabled { opacity: 0.4; cursor: not-allowed; }
 
 .aviso {
@@ -100,7 +112,7 @@ body {
 .traste.tenue { background: color-mix(in srgb, var(--afinada) 28%, transparent); }
 .nota-objetivo { color: var(--tenue); font-size: 13px; margin: 0 0 8px; }
 .numeros { display: flex; gap: 2px; padding-left: 22px; width: max-content; min-width: 100%; }
-.numero { flex: 1 0 20px; min-width: 20px; text-align: right; color: var(--tenue); font-size: 11px; }
+.numero { flex: 1 0 20px; min-width: 20px; text-align: right; color: var(--tenue); font-size: 12px; }
 
 .barra-estado {
   display: flex; align-items: center; gap: 20px;
@@ -222,7 +234,7 @@ body {
   border-color: var(--afinada);
   box-shadow: 0 0 0 1px var(--afinada), 0 0 20px -6px var(--afinada);
 }
-.numero-compas { color: var(--tenue); font-size: 11px; }
+.numero-compas { color: var(--tenue); font-size: 12px; }
 .compas-escrito.en-curso .numero-compas { color: var(--afinada); font-weight: 700; }
 .tablatura { font-family: ui-monospace, Menlo, monospace; font-size: 12px; line-height: 1.35; margin: 4px 0 0; color: #cfd6e0; }
 /* El rotulo lleva el color de SU cuerda, el mismo del carril: quien aprendio

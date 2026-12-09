@@ -91,24 +91,25 @@ export function App() {
   return (
     <div className="aplicacion">
       <header className="cabecera">
-        <span className="titulo">proyecto_musica</span>
-        <nav className="modulos">
+        <span className="titulo">Guitar Practice Trainer</span>
+        <nav className="modulos" aria-label="Módulos">
           {modulos.map((modulo) => (
             <button
               key={modulo.clave}
               className={modulo.clave === activo ? "modulo activo" : "modulo"}
+              aria-current={modulo.clave === activo ? "page" : undefined}
               disabled={!modulo.disponible}
               title={modulo.descripcion}
               onClick={() => irA(modulo.clave)}
             >
-              {modulo.icono} {modulo.nombre}
+              <span aria-hidden="true">{modulo.icono}</span> {modulo.nombre}
             </button>
           ))}
         </nav>
       </header>
 
       {problema && (
-        <div className="aviso">
+        <div className="aviso" role="status">
           <strong>{diagnostico!.mensaje}</strong>
           <p>{diagnostico!.accion}</p>
         </div>
