@@ -1,7 +1,12 @@
 /** Traducciones de datos a pantalla para los ejercicios. Funciones puras. */
 
 import type { Posicion } from "./tipos";
-import type { EjercicioServidor, InformeServidor, InstrumentoEjercicio } from "./tiposEjercicio";
+import type {
+  EjercicioServidor,
+  InformeServidor,
+  InstrumentoEjercicio,
+  ResumenDeFallos,
+} from "./tiposEjercicio";
 
 /**
  * Nombres de las doce clases de nota, en el orden del estándar MIDI.
@@ -186,4 +191,56 @@ export function nombreDeLaAnterior(
   if (informe === null) return null;
   const anterior = informe.notas.find((n) => n.indice === indiceActual - 1 && n.cents !== null);
   return anterior?.nombre ?? null;
+}
+
+/** «1 fallo», «3 fallos»: el número con su palabra en singular o plural. */
+function contar(cuantos: number, singular: string, plural: string): string {
+  return `${cuantos} ${cuantos === 1 ? singular : plural}`;
+}
+
+/**
+ * Lo que sonó antes de acertar una nota, en palabras.
+ *
+ * Es lo que un informe de oído tiene que decir y uno de lectura no necesitaba:
+ * no cuántas veces se falló, sino CON QUÉ se confundió la nota.
+ */
+export function textoDeFallos(fallos: string[]): string {
+  if (fallos.length === 0) return "a la primera";
+  if (fallos.length === 1) return `antes sonó ${fallos[0]}`;
+  return `antes sonaron ${fallos.slice(0, -1).join(", ")} y ${fallos[fallos.length - 1]}`;
+}
+
+/**
+ * El resumen de los fallos, en frases. Una por dato, y solo las que dicen algo.
+ *
+ * No saca conclusiones: «4 por arriba y 1 por abajo» se dice tal cual, y si eso
+ * es una tendencia o una casualidad lo decide quien lo lee. Las cuentas vienen
+ * hechas del núcleo.
+ */
+export function frasesDeFallos(resumen: ResumenDeFallos): string[] {
+  if (resumen.fallos === 0) return ["Ninguna nota equivocada: todas a la primera."];
+  const frases = [
+    `${contar(resumen.fallos, "nota equivocada", "notas equivocadas")} antes de acertar: ` +
+      `${resumen.por_arriba} por arriba y ${resumen.por_abajo} por abajo.`,
+  ];
+  if (resumen.de_octava > 0) {
+    frases.push(
+      resumen.de_octava === 1
+        ? "1 era la nota pedida, pero en otra octava."
+        : `${resumen.de_octava} eran la nota pedida, pero en otra octava.`
+    );
+  }
+  if (resumen.a_un_semitono > 0) {
+    frases.push(
+      resumen.a_un_semitono === 1
+        ? "1 se quedó a un semitono."
+        : `${resumen.a_un_semitono} se quedaron a un semitono.`
+    );
+  }
+  if (resumen.distancia_mediana !== null) {
+    frases.push(
+      `Distancia típica del fallo: ${contar(resumen.distancia_mediana, "semitono", "semitonos")}.`
+    );
+  }
+  return frases;
 }

@@ -168,6 +168,10 @@ body {
 .notas-dificiles h3 { font-size: 14px; color: var(--tenue); font-weight: 600; }
 .notas-dificiles ul { margin: 4px 0; padding-left: 20px; }
 .desviaciones { margin-top: 16px; }
+.confusiones { margin-top: 16px; }
+.confusiones h3 { font-size: 14px; color: var(--tenue); font-weight: 600; }
+.confusiones ul { margin: 4px 0; padding-left: 20px; }
+.confusiones .con-fallos { color: var(--desviada); }
 .desviaciones h3 { font-size: 14px; color: var(--tenue); font-weight: 600; }
 .desviaciones ul { margin: 4px 0; padding-left: 20px; font-variant-numeric: tabular-nums; }
 .desviaciones .no-acertada { color: var(--desviada); }

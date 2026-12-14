@@ -73,6 +73,23 @@ export interface IntentoNotaServidor {
   cents: number | null;
   instante: number | null;
   ayuda_mostrada: boolean;
+  /** Las notas equivocadas que sonaron antes de acertar, en orden. */
+  fallos: string[];
+}
+
+/**
+ * Hacia dónde y a qué distancia se falló, sumando todas las notas. Son cuentas,
+ * ya hechas por el núcleo; la interfaz solo las dice.
+ */
+export interface ResumenDeFallos {
+  fallos: number;
+  por_arriba: number;
+  por_abajo: number;
+  /** La nota pedida, pero en otra octava. */
+  de_octava: number;
+  a_un_semitono: number;
+  /** En semitonos. `null` sin fallos, que no es lo mismo que cero. */
+  distancia_mediana: number | null;
 }
 
 export interface InformeServidor {
@@ -84,6 +101,7 @@ export interface InformeServidor {
   regularidad_ms: number | null;
   /** Notas con 3 intentos o mas, ya decididas por el nucleo (INTENTOS_NOTA_DIFICIL). */
   notas_dificiles: IntentoNotaServidor[];
+  resumen_de_fallos: ResumenDeFallos;
 }
 
 /** El avance de un ejercicio de acordes. Hermano de `EvaluacionServidor`. */

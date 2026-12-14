@@ -200,6 +200,8 @@ class EvaluadorEjercicio:
             self._intentos = 0
             self._ayuda_mostrada = False
             self._ultimo_fallo: str | None = None
+            # Las notas equivocadas que han sonado mientras se pedia la actual.
+            self._fallos: list[str] = []
             self._hechas: list[IntentoNota] = []
             # Regla 3, disparador por tiempo: desde cuando corre el reloj de la
             # nota actual (el primer cuadro con senal que podria ser un intento
@@ -328,10 +330,12 @@ class EvaluadorEjercicio:
                     cents=pulsacion.cents,
                     instante=pulsacion.instante,
                     ayuda_mostrada=self._ayuda_mostrada,
+                    fallos=tuple(self._fallos),
                 )
             )
             self._indice += 1
             self._intentos = 0
+            self._fallos = []
             self._ayuda_mostrada = False
             self._ultimo_fallo = None
             # La ventana temporal de la nota NUEVA empieza en el cuadro en que
@@ -344,6 +348,7 @@ class EvaluadorEjercicio:
             return
 
         self._ultimo_fallo = pulsacion.nota
+        self._fallos.append(pulsacion.nota)
         # Regla 3: se ayuda, no se salta.
         if self._intentos >= self.intentos_para_ayuda:
             self._ayuda_mostrada = True

@@ -212,6 +212,8 @@ def test_el_resultado_se_serializa_para_la_interfaz():
         "desviacion_mediana_cents",
         "regularidad_ms",
         "notas_dificiles",
+        # Etapa 4f: hacia donde y a que distancia se fallo.
+        "resumen_de_fallos",
     }
     assert datos["notas"][0]["nombre"] == "E2"
     # La nota con 3 intentos o mas es la unica que aparece como dificil: el
@@ -243,3 +245,61 @@ def test_un_ejercicio_de_oido_sin_nada_que_oir_se_rechaza():
         replace(generar_lectura(repeticiones=2, semilla=1), de_oido=True)
     with pytest.raises(ValueError, match="acordes"):
         replace(generar_cambios(), de_oido=True)
+
+
+# --- Etapa 4f: con que se confundio cada nota ----------------------------------
+
+
+def _resultado(*notas: IntentoNota) -> ResultadoEjercicio:
+    return ResultadoEjercicio(ejercicio="e", notas=notas, completado=True)
+
+
+def test_un_intento_sin_fallos_no_trae_ninguno():
+    intento = IntentoNota(0, 52, 1, 0.0, 0.0)
+    assert intento.fallos == ()
+    assert intento.a_dict()["fallos"] == []
+    assert intento.distancias_de_los_fallos == ()
+
+
+def test_la_distancia_de_un_fallo_lleva_signo():
+    """E3 es el 52: F3 queda un semitono por arriba y D3 dos por abajo."""
+    intento = IntentoNota(0, 52, 3, 0.0, 0.0, fallos=("F3", "D3"))
+    assert intento.distancias_de_los_fallos == (1, -2)
+    assert intento.a_dict()["fallos"] == ["F3", "D3"]
+
+
+def test_el_resumen_cuenta_hacia_donde_y_a_que_distancia_se_fallo():
+    resumen = _resultado(
+        IntentoNota(0, 52, 3, 0.0, 0.0, fallos=("F3", "D3")),       # +1, -2
+        IntentoNota(1, 57, 2, 0.0, 1.0, fallos=("A2",)),            # -12: otra octava
+        IntentoNota(2, 55, 1, 0.0, 2.0),                            # a la primera
+        IntentoNota(3, 48, 3, 0.0, 3.0, fallos=("C#3", "C4")),      # +1, +12
+    ).resumen_de_fallos()
+    assert resumen == {
+        "fallos": 5,
+        "por_arriba": 3,
+        "por_abajo": 2,
+        "de_octava": 2,
+        "a_un_semitono": 2,
+        "distancia_mediana": 2.0,
+    }
+
+
+def test_sin_fallos_la_distancia_es_none_y_no_cero():
+    """Cero seria «fallaste clavando la nota», que no existe."""
+    resumen = _resultado(IntentoNota(0, 52, 1, 0.0, 0.0)).resumen_de_fallos()
+    assert resumen["fallos"] == 0
+    assert resumen["distancia_mediana"] is None
+    assert resumen["por_arriba"] == resumen["por_abajo"] == 0
+
+
+def test_dos_octavas_tambien_son_la_nota_en_otra_octava():
+    resumen = _resultado(IntentoNota(0, 52, 2, 0.0, 0.0, fallos=("E5",))).resumen_de_fallos()
+    assert resumen["de_octava"] == 1
+    assert resumen["distancia_mediana"] == 24.0
+
+
+def test_el_resumen_viaja_en_el_informe():
+    datos = _resultado(IntentoNota(0, 52, 2, 0.0, 0.0, fallos=("F3",))).a_dict()
+    assert datos["resumen_de_fallos"]["fallos"] == 1
+    assert datos["notas"][0]["fallos"] == ["F3"]

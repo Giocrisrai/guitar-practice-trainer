@@ -174,12 +174,13 @@ function estadoEnCurso(
       ejercicio: "e",
       completado: false,
       notas: [
-        { indice: 0, midi: 40, nombre: "E2", intentos: 1, cents: 3.0, instante: 0, ayuda_mostrada: false },
+        { indice: 0, midi: 40, nombre: "E2", intentos: 1, cents: 3.0, instante: 0, ayuda_mostrada: false, fallos: [] },
       ],
       aciertos_a_la_primera: 1,
       desviacion_mediana_cents: 3.0,
       regularidad_ms: null,
       notas_dificiles: [],
+      resumen_de_fallos: { fallos: 0, por_arriba: 0, por_abajo: 0, de_octava: 0, a_un_semitono: 0, distancia_mediana: null },
     },
     metronomo: true,
     metronomo_pausado: false,
@@ -663,6 +664,62 @@ describe("Ejercicios", () => {
     expect(screen.queryByText(/La anterior era/)).toBeNull();
   });
 
+  /** Un ejercicio completado, con una nota a la primera y otra tras dos fallos. */
+  function estadoCompletado(deOido: boolean): EstadoEjercicioNotas {
+    const estado = estadoEnCurso();
+    estado.ejercicio = { ...estado.ejercicio!, de_oido: deOido };
+    estado.evaluacion = { ...estado.evaluacion!, indice: 2, completado: true, nota_actual: null };
+    estado.informe = {
+      ...estado.informe!,
+      completado: true,
+      notas: [
+        { indice: 0, midi: 40, nombre: "E2", intentos: 1, cents: 3, instante: 0, ayuda_mostrada: false, fallos: [] },
+        { indice: 1, midi: 48, nombre: "C3", intentos: 3, cents: -2, instante: 1, ayuda_mostrada: false, fallos: ["C#3", "C2"] },
+      ],
+      resumen_de_fallos: {
+        fallos: 2, por_arriba: 1, por_abajo: 1, de_octava: 1, a_un_semitono: 1, distancia_mediana: 6.5,
+      },
+    };
+    return estado;
+  }
+
+  it("el informe de un ejercicio de oido dice con que se confundio cada nota", async () => {
+    render(<Ejercicios />);
+    await waitFor(() => expect(WebSocketFalso.ultimo).not.toBeNull());
+    WebSocketFalso.ultimo!.enviar(estadoCompletado(true));
+
+    await waitFor(() => expect(screen.getByText("Con qué las confundiste")).toBeTruthy());
+    expect(screen.getByText("C3 — antes sonaron C#3 y C2")).toBeTruthy();
+    expect(screen.getByText("E2 — a la primera")).toBeTruthy();
+    expect(
+      screen.getByText("2 notas equivocadas antes de acertar: 1 por arriba y 1 por abajo.")
+    ).toBeTruthy();
+    expect(screen.getByText("1 era la nota pedida, pero en otra octava.")).toBeTruthy();
+    expect(screen.getByText("Distancia típica del fallo: 6.5 semitonos.")).toBeTruthy();
+  });
+
+  it("acertar con la nota enseñada se dice en el informe de oido", async () => {
+    render(<Ejercicios />);
+    await waitFor(() => expect(WebSocketFalso.ultimo).not.toBeNull());
+    const estado = estadoCompletado(true);
+    estado.informe!.notas[1].ayuda_mostrada = true;
+    WebSocketFalso.ultimo!.enviar(estado);
+    await waitFor(() =>
+      expect(
+        screen.getByText("C3 — antes sonaron C#3 y C2 (con la nota enseñada)")
+      ).toBeTruthy()
+    );
+  });
+
+  it("el informe de un ejercicio que no es de oido no habla de confusiones", async () => {
+    render(<Ejercicios />);
+    await waitFor(() => expect(WebSocketFalso.ultimo).not.toBeNull());
+    WebSocketFalso.ultimo!.enviar(estadoCompletado(false));
+
+    await waitFor(() => expect(screen.getByText("Afinación nota a nota")).toBeTruthy());
+    expect(screen.queryByText("Con qué las confundiste")).toBeNull();
+  });
+
   it("muestra el informe al completar el ejercicio, con la desviacion de cada nota", async () => {
     render(<Ejercicios />);
     await waitFor(() => expect(WebSocketFalso.ultimo).not.toBeNull());
@@ -681,15 +738,15 @@ describe("Ejercicios", () => {
         ejercicio: "e",
         completado: true,
         notas: [
-          { indice: 0, midi: 40, nombre: "E2", intentos: 1, cents: 0.0, instante: 0, ayuda_mostrada: false },
-          { indice: 1, midi: 42, nombre: "F#2", intentos: 4, cents: -8.0, instante: 1, ayuda_mostrada: false },
+          { indice: 0, midi: 40, nombre: "E2", intentos: 1, cents: 0.0, instante: 0, ayuda_mostrada: false, fallos: [] },
+          { indice: 1, midi: 42, nombre: "F#2", intentos: 4, cents: -8.0, instante: 1, ayuda_mostrada: false, fallos: [] },
           { indice: 2, midi: 43, nombre: "G2", intentos: 6, cents: null, instante: null, ayuda_mostrada: true },
         ],
         aciertos_a_la_primera: 1,
         desviacion_mediana_cents: -3.0,
         regularidad_ms: null,
         notas_dificiles: [
-          { indice: 1, midi: 42, nombre: "F#2", intentos: 4, cents: -8.0, instante: 1, ayuda_mostrada: false },
+          { indice: 1, midi: 42, nombre: "F#2", intentos: 4, cents: -8.0, instante: 1, ayuda_mostrada: false, fallos: [] },
         ],
       },
       metronomo: false,

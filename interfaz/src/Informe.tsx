@@ -1,13 +1,25 @@
-import { calificacion, textoDesviacion } from "./presentacionEjercicio";
+import {
+  calificacion,
+  frasesDeFallos,
+  textoDeFallos,
+  textoDesviacion,
+} from "./presentacionEjercicio";
 import type { InformeServidor } from "./tiposEjercicio";
 
 interface Props {
   informe: InformeServidor;
   onReiniciar: () => void;
+  /**
+   * Si el ejercicio era de oído. Entonces el informe dice además con qué se
+   * confundió cada nota, que es lo que ese ejercicio entrena. En uno de lectura
+   * no se enseña: ahí un fallo es no saber dónde está la nota, y «por arriba o
+   * por abajo» no dice nada.
+   */
+  deOido?: boolean;
 }
 
 /** Informe final de un ejercicio completado. */
-export function Informe({ informe, onReiniciar }: Props) {
+export function Informe({ informe, onReiniciar, deOido = false }: Props) {
   const total = informe.notas.length;
   // Que nota cuenta como "dificil" (INTENTOS_NOTA_DIFICIL) lo decide el
   // nucleo, no la interfaz: notas_dificiles llega ya calculada en el informe.
@@ -29,6 +41,25 @@ export function Informe({ informe, onReiniciar }: Props) {
 
       {informe.regularidad_ms !== null && (
         <p className="regularidad-informe">Regularidad: {informe.regularidad_ms} ms</p>
+      )}
+
+      {deOido && (
+        <div className="confusiones">
+          <h3>Con qué las confundiste</h3>
+          {frasesDeFallos(informe.resumen_de_fallos).map((frase) => (
+            <p key={frase} className="resumen-informe">
+              {frase}
+            </p>
+          ))}
+          <ul>
+            {informe.notas.map((n) => (
+              <li key={n.indice} className={n.fallos.length > 0 ? "con-fallos" : undefined}>
+                {n.nombre} — {textoDeFallos(n.fallos)}
+                {n.ayuda_mostrada && " (con la nota enseñada)"}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       {dificiles.length > 0 && (

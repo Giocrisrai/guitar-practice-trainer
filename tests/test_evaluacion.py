@@ -874,3 +874,53 @@ def test_la_instantanea_es_coherente_mientras_el_analisis_avanza():
 
     assert evaluador.estado.completado is True
     assert incoherencias == []
+
+
+# --- Etapa 4f: con que se confundio cada nota ----------------------------------
+
+
+def test_el_informe_dice_que_notas_equivocadas_sonaron_y_en_que_orden():
+    evaluador = EvaluadorEjercicio(ejercicio_de([52]))
+    instante = 0.0
+    for equivocada in (53, 50):
+        _, instante = tocar(evaluador, suena(equivocada), instante)
+        _, instante = tocar(evaluador, silencio(), instante)
+    tocar(evaluador, suena(52), instante)
+
+    nota = evaluador.resultado().notas[0]
+    assert nota.fallos == (nombre_de_midi(53), nombre_de_midi(50))
+    assert nota.intentos == 3
+    assert nota.distancias_de_los_fallos == (1, -2)
+
+
+def test_los_fallos_de_una_nota_no_se_le_cuelgan_a_la_siguiente():
+    evaluador = EvaluadorEjercicio(ejercicio_de([52, 55]))
+    _, instante = tocar(evaluador, suena(53), 0.0)
+    _, instante = tocar(evaluador, silencio(), instante)
+    _, instante = tocar(evaluador, suena(52), instante)
+    _, instante = tocar(evaluador, silencio(), instante)
+    tocar(evaluador, suena(55), instante)
+
+    primera, segunda = evaluador.resultado().notas
+    assert primera.fallos == (nombre_de_midi(53),)
+    assert segunda.fallos == ()
+
+
+def test_reiniciar_olvida_los_fallos_a_medias():
+    evaluador = EvaluadorEjercicio(ejercicio_de([52]))
+    _, instante = tocar(evaluador, suena(53), 0.0)
+    evaluador.reiniciar()
+    _, instante = tocar(evaluador, silencio(), instante)
+    tocar(evaluador, suena(52), instante)
+    assert evaluador.resultado().notas[0].fallos == ()
+
+
+def test_el_resumen_de_fallos_sale_del_evaluador_entero():
+    evaluador = EvaluadorEjercicio(ejercicio_de([52]))
+    _, instante = tocar(evaluador, suena(40), 0.0)  # E2: la misma nota, una octava abajo
+    _, instante = tocar(evaluador, silencio(), instante)
+    tocar(evaluador, suena(52), instante)
+    resumen = evaluador.resultado().resumen_de_fallos()
+    assert resumen["fallos"] == 1
+    assert resumen["de_octava"] == 1
+    assert resumen["por_abajo"] == 1

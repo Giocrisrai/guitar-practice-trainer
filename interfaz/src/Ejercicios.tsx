@@ -109,7 +109,7 @@ export function Ejercicios() {
   const informe = estado?.informe ?? null;
 
   if (evaluacion?.completado && informe) {
-    return <Informe informe={informe} onReiniciar={reiniciar} />;
+    return <Informe informe={informe} onReiniciar={reiniciar} deOido={ejercicio?.de_oido === true} />;
   }
 
   if (evaluacion) {

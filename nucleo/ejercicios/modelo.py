@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from nucleo.musica import Posicion, nombre_de_midi
+from nucleo.musica import Posicion, midi_de_nombre, nombre_de_midi
 
 # A partir de cuantos intentos se considera que una nota costo trabajo.
 INTENTOS_NOTA_DIFICIL = 3
@@ -171,6 +171,11 @@ class IntentoNota:
 
     cents es None cuando la nota NO se acerto. No es cero: cero significa que se
     acerto perfectamente afinada, y confundir ambos falsearia el informe.
+
+    fallos son las notas equivocadas que sonaron antes de acertar, por su nombre
+    y en el orden en que sonaron. `intentos` ya decia cuantas fueron; esto dice
+    CUALES, que es lo que ensena algo: fallar un Mi tocando un Fa no es lo mismo
+    que fallarlo tocando el Mi de la octava de abajo.
     """
 
     indice: int
@@ -179,10 +184,21 @@ class IntentoNota:
     cents: float | None
     instante: float | None
     ayuda_mostrada: bool = False
+    fallos: tuple[str, ...] = ()
 
     @property
     def nombre(self) -> str:
         return nombre_de_midi(self.midi)
+
+    @property
+    def distancias_de_los_fallos(self) -> tuple[int, ...]:
+        """A cuantos semitonos quedo cada fallo de la nota pedida, con signo.
+
+            d = midi(sonada) − midi(pedida)
+
+        Positivo es que sono mas aguda de lo pedido; negativo, mas grave.
+        """
+        return tuple(midi_de_nombre(fallo) - self.midi for fallo in self.fallos)
 
     @property
     def acertada(self) -> bool:
@@ -209,6 +225,7 @@ class IntentoNota:
             "cents": None if self.cents is None else round(self.cents, 1),
             "instante": self.instante,
             "ayuda_mostrada": self.ayuda_mostrada,
+            "fallos": list(self.fallos),
         }
 
 
@@ -281,6 +298,32 @@ class ResultadoEjercicio:
         intervalos = np.diff(np.array(instantes, dtype=np.float64))
         return float(np.std(intervalos) * 1000.0)
 
+    def resumen_de_fallos(self) -> dict:
+        """Hacia donde y a que distancia se fallo, sumando todas las notas.
+
+        Son cuentas, no un veredicto: cuantos fallos quedaron por arriba y
+        cuantos por abajo, cuantos eran la nota pedida en OTRA octava
+        (|d| multiplo de 12), cuantos se quedaron a un semitono (|d| = 1) y la
+        mediana de |d|. Decir "tiendes a irte por arriba" a partir de ellas
+        pediria saber cuanta diferencia es casualidad, y eso no esta medido: el
+        informe da los numeros y la conclusion es de quien los lee.
+
+        Solo cuentan los fallos de las notas que se acabaron acertando: los de
+        una nota que se dejo a medias no estan en el informe, igual que la nota.
+
+        `distancia_mediana` es None sin fallos, que no es lo mismo que cero.
+        """
+        distancias = [d for nota in self.notas for d in nota.distancias_de_los_fallos]
+        absolutas = [abs(d) for d in distancias]
+        return {
+            "fallos": len(distancias),
+            "por_arriba": sum(1 for d in distancias if d > 0),
+            "por_abajo": sum(1 for d in distancias if d < 0),
+            "de_octava": sum(1 for d in absolutas if d % 12 == 0),
+            "a_un_semitono": sum(1 for d in absolutas if d == 1),
+            "distancia_mediana": float(np.median(absolutas)) if absolutas else None,
+        }
+
     def a_dict(self) -> dict:
         mediana = self.desviacion_mediana_cents
         regularidad = self.regularidad_ms
@@ -292,4 +335,5 @@ class ResultadoEjercicio:
             "desviacion_mediana_cents": None if mediana is None else round(mediana, 1),
             "regularidad_ms": None if regularidad is None else round(regularidad, 1),
             "notas_dificiles": [n.a_dict() for n in self.notas_dificiles],
+            "resumen_de_fallos": self.resumen_de_fallos(),
         }

@@ -1267,6 +1267,24 @@ nota que decía que se borrarían el día que el servidor las publicara. Los nom
 viven en `servidor/catalogo.py`; una escala nueva del núcleo que no tenga el suyo
 hace fallar una prueba.
 
+### Etapa 4f, el informe de oído dice con qué confundiste cada nota
+
+Al terminar un eco o un ejercicio de intervalos, el informe ya no dice solo
+cuántos intentos costó cada nota: dice **qué sonó antes de acertar** («C3 — antes
+sonaron C#3 y C2») y resume los fallos en cuentas: cuántos quedaron por arriba y
+cuántos por abajo, cuántos eran la nota pedida en otra octava, cuántos a un
+semitono y la distancia típica.
+
+- Son cuentas, no un diagnóstico: con ocho notas, «3 por arriba y 1 por abajo»
+  puede ser casualidad, y el informe no dice lo contrario.
+- Los fallos son lo que el detector creyó oír. Un armónico leído como la octava
+  aparecería como un fallo de octava que no tocaste; con guitarra real no se ha
+  medido cuánto pasa.
+- No se guarda en el historial: no hay todavía «esta semana confundes menos».
+
+El diseño está en
+[`2026-12-14-informe-de-oido-design.md`](docs/superpowers/specs/2026-12-14-informe-de-oido-design.md).
+
 De la antigua etapa 4 quedan **guardar audio en disco** —que pide una decisión
 tuya de privacidad— y los efectos, los dos sin diseño.
 

@@ -4,6 +4,7 @@ import {
   calificacion,
   cuerdasElegibles,
   fraccionProgreso,
+  frasesDeFallos,
   instruccionDeOido,
   mensajeDeFallo,
   midiDeNombre,
@@ -12,6 +13,7 @@ import {
   pistaDeOido,
   posicionesAcertadas,
   raicesElegibles,
+  textoDeFallos,
   textoDesviacion,
 } from "./presentacionEjercicio";
 
@@ -185,11 +187,13 @@ describe("posicionesAcertadas", () => {
         cents: n.cents,
         instante: 0,
         ayuda_mostrada: false,
+        fallos: [],
       })),
       aciertos_a_la_primera: 0,
       desviacion_mediana_cents: null,
       regularidad_ms: null,
       notas_dificiles: [],
+      resumen_de_fallos: { fallos: 0, por_arriba: 0, por_abajo: 0, de_octava: 0, a_un_semitono: 0, distancia_mediana: null },
     };
   }
 
@@ -246,12 +250,13 @@ describe("nombreDeLaAnterior", () => {
     ejercicio: "e",
     completado: false,
     notas: [
-      { indice: 0, midi: 40, nombre: "E2", intentos: 1, cents: 2, instante: 0, ayuda_mostrada: false },
+      { indice: 0, midi: 40, nombre: "E2", intentos: 1, cents: 2, instante: 0, ayuda_mostrada: false, fallos: [] },
     ],
     aciertos_a_la_primera: 1,
     desviacion_mediana_cents: 2,
     regularidad_ms: null,
     notas_dificiles: [],
+    resumen_de_fallos: { fallos: 0, por_arriba: 0, por_abajo: 0, de_octava: 0, a_un_semitono: 0, distancia_mediana: null },
   };
 
   it("nombra la nota que se acaba de acertar", () => {
@@ -261,5 +266,72 @@ describe("nombreDeLaAnterior", () => {
   it("en la primera nota no hay anterior", () => {
     expect(nombreDeLaAnterior(informe, 0)).toBeNull();
     expect(nombreDeLaAnterior(null, 1)).toBeNull();
+  });
+});
+
+describe("textoDeFallos", () => {
+  it("sin fallos es a la primera", () => {
+    expect(textoDeFallos([])).toBe("a la primera");
+  });
+
+  it("un fallo va en singular", () => {
+    expect(textoDeFallos(["F3"])).toBe("antes sonó F3");
+  });
+
+  it("varios fallos van en plural y en el orden en que sonaron", () => {
+    expect(textoDeFallos(["F3", "D3"])).toBe("antes sonaron F3 y D3");
+    expect(textoDeFallos(["F3", "D3", "E2"])).toBe("antes sonaron F3, D3 y E2");
+  });
+});
+
+describe("frasesDeFallos", () => {
+  const SIN = { fallos: 0, por_arriba: 0, por_abajo: 0, de_octava: 0, a_un_semitono: 0, distancia_mediana: null };
+
+  it("sin fallos lo dice y no enseña ceros", () => {
+    expect(frasesDeFallos(SIN)).toEqual(["Ninguna nota equivocada: todas a la primera."]);
+  });
+
+  it("dice cuántos fallos, hacia dónde, cuántos de octava y de semitono, y la distancia", () => {
+    expect(
+      frasesDeFallos({
+        fallos: 5, por_arriba: 3, por_abajo: 2, de_octava: 2, a_un_semitono: 2, distancia_mediana: 2,
+      })
+    ).toEqual([
+      "5 notas equivocadas antes de acertar: 3 por arriba y 2 por abajo.",
+      "2 eran la nota pedida, pero en otra octava.",
+      "2 se quedaron a un semitono.",
+      "Distancia típica del fallo: 2 semitonos.",
+    ]);
+  });
+
+  it("uno solo va en singular en todas sus frases", () => {
+    expect(
+      frasesDeFallos({
+        fallos: 1, por_arriba: 1, por_abajo: 0, de_octava: 0, a_un_semitono: 1, distancia_mediana: 1,
+      })
+    ).toEqual([
+      "1 nota equivocada antes de acertar: 1 por arriba y 0 por abajo.",
+      "1 se quedó a un semitono.",
+      "Distancia típica del fallo: 1 semitono.",
+    ]);
+    expect(
+      frasesDeFallos({
+        fallos: 1, por_arriba: 0, por_abajo: 1, de_octava: 1, a_un_semitono: 0, distancia_mediana: 12,
+      })[1]
+    ).toBe("1 era la nota pedida, pero en otra octava.");
+  });
+
+  it("no saca conclusiones: no hay ninguna frase de tendencia", () => {
+    const frases = frasesDeFallos({
+      fallos: 9, por_arriba: 9, por_abajo: 0, de_octava: 0, a_un_semitono: 0, distancia_mediana: 3,
+    });
+    expect(frases.join(" ")).not.toMatch(/tiendes|sueles|siempre/i);
+  });
+
+  it("lo que vale cero no ocupa una frase", () => {
+    const frases = frasesDeFallos({
+      fallos: 2, por_arriba: 1, por_abajo: 1, de_octava: 0, a_un_semitono: 0, distancia_mediana: 4,
+    });
+    expect(frases).toHaveLength(2);
   });
 });
