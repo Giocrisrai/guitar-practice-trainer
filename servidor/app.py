@@ -25,6 +25,7 @@ from fastapi.staticfiles import StaticFiles
 from nucleo.afinaciones import PERFILES, PERFILES_DE_FABRICA
 from nucleo.analisis.pipeline import ResultadoAnalisis
 from nucleo.ejercicios.generadores.acordes import DIGITACIONES, acorde_de_clave
+from nucleo.ejercicios.generadores.comun import DIRECCIONES
 from nucleo.ejercicios.teoria import ACORDES, ESCALAS, INTERVALOS
 from nucleo.historial.registro import huella_de_la_pieza
 from nucleo.piezas.desde_ejercicio import pieza_desde_ejercicio
@@ -33,6 +34,14 @@ from nucleo.piezas.lectores import importar, pistas_de_archivo
 from nucleo.piezas.modelo import Pieza
 from nucleo.piezas.voces_de_fondo import FondoDisponible, voces_de
 from servidor import configuracion as config_modulo
+from servidor.catalogo import (
+    NOMBRES_DE_ARPEGIOS,
+    NOMBRES_DE_DIRECCIONES,
+    NOMBRES_DE_ESCALAS,
+    NOMBRES_DE_INTERVALOS,
+    nombres_de,
+    opciones_de,
+)
 from servidor.canciones import (
     MARGEN_MULTIPART_BYTES,
     TAMANO_MAXIMO_BYTES,
@@ -616,27 +625,42 @@ def crear_app(
         solo: sin este endpoint la pantalla tendria escritas a mano unas listas
         que ya viven en teoria.py, y anadir la escala dorica obligaria a tocar
         dos sitios.
+
+        De cada familia se publica además, para que la pantalla no adivine ni
+        repita nada:
+
+        - `clave_de_tipos`: bajo qué parámetro viaja el tipo elegido (`tipo` en
+          escalas y arpegios, `intervalo` en intervalos), o null si la familia no
+          tiene tipos que elegir en un desplegable.
+        - `nombres_de_tipos`: de cada clave de `tipos` a su nombre de pantalla
+          («pentatonica_menor» → «Pentatónica menor»).
+        - `opciones`: los valores admitidos de los parámetros cerrados, con su
+          nombre. Hoy solo `direccion`.
+
+        Los tipos van en orden musical y no alfabético: los intervalos de menor
+        a mayor, y escalas y arpegios en el orden en que el núcleo los declara,
+        que empieza por la mayor.
         """
-        return [
+        familias = [
             {
                 "clave": "escala",
                 "nombre": "Escalas",
                 "descripcion": "Una escala en una posicion del mastil",
-                "tipos": sorted(ESCALAS),
+                "tipos": list(ESCALAS),
                 "parametros": ["raiz_midi", "tipo", "traste_minimo", "traste_maximo", "tempo", "direccion"],
             },
             {
                 "clave": "arpegio",
                 "nombre": "Arpegios",
                 "descripcion": "Las notas de un acorde, una a una",
-                "tipos": sorted(ACORDES),
+                "tipos": list(ACORDES),
                 "parametros": ["raiz_midi", "tipo", "traste_minimo", "traste_maximo", "tempo", "direccion"],
             },
             {
                 "clave": "intervalo",
                 "nombre": "Intervalos",
                 "descripcion": "Suena una nota y tocas la que esta al intervalo pedido",
-                "tipos": sorted(INTERVALOS),
+                "tipos": sorted(INTERVALOS, key=INTERVALOS.get),
                 "parametros": ["intervalo", "traste_minimo", "traste_maximo", "tempo", "repeticiones"],
             },
             {
@@ -664,6 +688,21 @@ def crear_app(
                 "parametros": ["claves", "repeticiones", "tempo"],
             },
         ]
+        tipos_de: dict[str, tuple[str, dict[str, str]]] = {
+            "escala": ("tipo", NOMBRES_DE_ESCALAS),
+            "arpegio": ("tipo", NOMBRES_DE_ARPEGIOS),
+            "intervalo": ("intervalo", NOMBRES_DE_INTERVALOS),
+        }
+        for familia in familias:
+            clave_de_tipos, nombres = tipos_de.get(familia["clave"], (None, {}))
+            familia["clave_de_tipos"] = clave_de_tipos
+            familia["nombres_de_tipos"] = nombres_de(familia["tipos"], nombres)
+            familia["opciones"] = (
+                {"direccion": opciones_de(DIRECCIONES, NOMBRES_DE_DIRECCIONES)}
+                if "direccion" in familia["parametros"]
+                else {}
+            )
+        return familias
 
     def _generar_o_400(datos: dict):
         """Genera el ejercicio pedido, o responde 400 explicando el problema.

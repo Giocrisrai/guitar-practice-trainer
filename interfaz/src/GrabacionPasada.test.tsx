@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { GrabacionPasada, textoDeDuracion } from "./GrabacionPasada";
+import { textoDeDuracion } from "./calculosInforme";
+import { GrabacionPasada } from "./GrabacionPasada";
 
 const GRABACION = {
   disponible: true,

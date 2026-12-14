@@ -174,6 +174,12 @@ export interface EstadoEjercicioAcordes extends EstadoEjercicioComun {
 
 export type EstadoEjercicio = EstadoEjercicioNotas | EstadoEjercicioAcordes;
 
+/** Un valor admitido de un parámetro cerrado, con el nombre que se enseña. */
+export interface OpcionDeParametro {
+  valor: string;
+  nombre: string;
+}
+
 /** Una familia de ejercicios, tal y como la describe /api/ejercicios/familias. */
 export interface FamiliaEjercicio {
   clave: string;
@@ -181,6 +187,15 @@ export interface FamiliaEjercicio {
   descripcion: string;
   tipos: string[];
   parametros: string[];
+  /**
+   * Bajo qué parámetro viaja el tipo elegido (`tipo` en escalas y arpegios,
+   * `intervalo` en intervalos). `null` si la familia no tiene tipos que elegir.
+   */
+  clave_de_tipos: string | null;
+  /** De cada clave de `tipos` a su nombre de pantalla. */
+  nombres_de_tipos: Record<string, string>;
+  /** Los valores admitidos de los parámetros cerrados (hoy, `direccion`). */
+  opciones: Record<string, OpcionDeParametro[]>;
   /**
    * Si la familia NO se ofrece en el carril. Solo la trae el eco: en el carril
    * las notas vienen escritas, y ahí sería un ejercicio de lectura.

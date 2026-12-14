@@ -277,3 +277,98 @@ def test_volver_a_oir_por_http(cliente):
     assert cliente.post("/api/ejercicios/referencia").json() == {"sonando": True}
     cliente.post("/api/ejercicios/detener")
     assert cliente.post("/api/ejercicios/referencia").json() == {"sonando": False}
+
+
+# --- Etapa 4e: el configurador deja de adivinar y de enseñar claves -------------
+
+
+def _familia(cliente, clave: str) -> dict:
+    familias = cliente.get("/api/ejercicios/familias").json()
+    return next(f for f in familias if f["clave"] == clave)
+
+
+def test_cada_familia_dice_bajo_que_parametro_viaja_su_tipo(cliente):
+    """La pantalla lo tenia escrito a mano por clave de familia."""
+    assert _familia(cliente, "escala")["clave_de_tipos"] == "tipo"
+    assert _familia(cliente, "arpegio")["clave_de_tipos"] == "tipo"
+    assert _familia(cliente, "intervalo")["clave_de_tipos"] == "intervalo"
+    for sin_tipo in ("lectura", "eco", "cambios"):
+        assert _familia(cliente, sin_tipo)["clave_de_tipos"] is None
+
+
+def test_la_clave_de_tipos_es_un_parametro_que_la_familia_declara(cliente):
+    for familia in cliente.get("/api/ejercicios/familias").json():
+        if familia["clave_de_tipos"] is not None:
+            assert familia["clave_de_tipos"] in familia["parametros"]
+
+
+def test_cada_tipo_tiene_su_nombre_de_pantalla(cliente):
+    for familia in cliente.get("/api/ejercicios/familias").json():
+        assert list(familia["nombres_de_tipos"]) == familia["tipos"]
+    assert _familia(cliente, "escala")["nombres_de_tipos"]["pentatonica_menor"] == "Pentatónica menor"
+    assert _familia(cliente, "intervalo")["nombres_de_tipos"]["septima_mayor"] == "Séptima mayor"
+    assert _familia(cliente, "arpegio")["nombres_de_tipos"]["menor_septima"] == "Menor séptima"
+
+
+def test_ningun_tipo_del_nucleo_se_queda_con_el_nombre_deducido():
+    """Añadir una escala al nucleo sin darle nombre de pantalla tiene que verse
+    aqui, no en un desplegable que dice «Menor armonica» sin acento.
+    """
+    from nucleo.ejercicios.generadores.comun import DIRECCIONES
+    from nucleo.ejercicios.teoria import ACORDES, ESCALAS, INTERVALOS
+    from servidor.catalogo import (
+        NOMBRES_DE_ARPEGIOS,
+        NOMBRES_DE_DIRECCIONES,
+        NOMBRES_DE_ESCALAS,
+        NOMBRES_DE_INTERVALOS,
+    )
+
+    assert set(NOMBRES_DE_ESCALAS) == set(ESCALAS)
+    assert set(NOMBRES_DE_ARPEGIOS) == set(ACORDES)
+    assert set(NOMBRES_DE_INTERVALOS) == set(INTERVALOS)
+    assert set(NOMBRES_DE_DIRECCIONES) == set(DIRECCIONES)
+
+
+def test_una_clave_sin_nombre_escrito_sale_legible_y_no_rompe():
+    from servidor.catalogo import nombre_legible, nombres_de, opciones_de
+
+    assert nombre_legible("menor_armonica", {}) == "Menor armonica"
+    assert nombres_de(["a_b", "c"], {"c": "Ce"}) == {"a_b": "A b", "c": "Ce"}
+    assert opciones_de(["x"], {"x": "Equis"}) == [{"valor": "x", "nombre": "Equis"}]
+
+
+def test_los_intervalos_van_de_menor_a_mayor_y_no_por_orden_alfabetico(cliente):
+    tipos = _familia(cliente, "intervalo")["tipos"]
+    assert tipos[0] == "unisono"
+    assert tipos[-1] == "octava"
+    assert tipos.index("tercera_menor") < tipos.index("tercera_mayor") < tipos.index("cuarta_justa")
+
+
+def test_las_escalas_y_los_arpegios_empiezan_por_la_mayor(cliente):
+    assert _familia(cliente, "escala")["tipos"][0] == "mayor"
+    assert _familia(cliente, "arpegio")["tipos"][0] == "mayor"
+
+
+def test_las_direcciones_admitidas_las_publica_el_servidor(cliente):
+    """La pantalla tenia la lista copiada de `comun.py` y podia quedarse vieja."""
+    from nucleo.ejercicios.generadores.comun import DIRECCIONES
+
+    for clave in ("escala", "arpegio"):
+        direcciones = _familia(cliente, clave)["opciones"]["direccion"]
+        assert [d["valor"] for d in direcciones] == list(DIRECCIONES)
+        assert {d["nombre"] for d in direcciones} == {"Ascendente", "Descendente", "Sube y baja"}
+    # Quien no declara el parametro no publica sus valores.
+    for clave in ("intervalo", "lectura", "eco", "cambios"):
+        assert _familia(cliente, clave)["opciones"] == {}
+
+
+def test_todo_tipo_publicado_lo_acepta_el_generador(cliente):
+    """El desplegable no puede ofrecer algo que luego sea un 400."""
+    for clave in ("escala", "arpegio", "intervalo"):
+        familia = _familia(cliente, clave)
+        for tipo in familia["tipos"]:
+            respuesta = cliente.post(
+                "/api/ejercicios/generar",
+                json={"familia": clave, "parametros": {familia["clave_de_tipos"]: tipo}},
+            )
+            assert respuesta.status_code == 200, (clave, tipo, respuesta.text)

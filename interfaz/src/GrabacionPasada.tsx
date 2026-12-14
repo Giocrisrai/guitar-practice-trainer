@@ -1,3 +1,5 @@
+import { textoDeDuracion } from "./calculosInforme";
+
 /** Lo que el servidor dice de la grabación de la pasada, dentro del informe. */
 export interface ResumenGrabacion {
   disponible: boolean;
@@ -17,14 +19,6 @@ interface Propiedades {
   compas?: number | null;
   /** Vuelve a la pasada entera. Lo resuelve quien guarda qué compás se oye. */
   alVolver?: () => void;
-}
-
-/** Duración en palabras: «42 s», «1 min 05 s». */
-export function textoDeDuracion(segundos: number): string {
-  const enteros = Math.max(0, Math.round(segundos));
-  if (enteros < 60) return `${enteros} s`;
-  const resto = enteros % 60;
-  return `${Math.floor(enteros / 60)} min ${String(resto).padStart(2, "0")} s`;
 }
 
 /**

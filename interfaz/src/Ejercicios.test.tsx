@@ -15,6 +15,12 @@ import type { EstadoEjercicioAcordes, EstadoEjercicioNotas } from "./tiposEjerci
  * `intervalo`. Recortar los parametros tampoco es gratis: los controles se
  * derivan de este array.
  */
+const DIRECCIONES = [
+  { valor: "ascendente", nombre: "Ascendente" },
+  { valor: "descendente", nombre: "Descendente" },
+  { valor: "ambas", nombre: "Sube y baja" },
+];
+
 const FAMILIAS = [
   {
     clave: "escala",
@@ -22,6 +28,9 @@ const FAMILIAS = [
     descripcion: "Una escala en una posicion del mastil",
     tipos: ["mayor", "pentatonica_menor"],
     parametros: ["raiz_midi", "tipo", "traste_minimo", "traste_maximo", "tempo", "direccion"],
+    clave_de_tipos: "tipo",
+    nombres_de_tipos: { mayor: "Mayor", pentatonica_menor: "Pentatónica menor" },
+    opciones: { direccion: DIRECCIONES },
   },
   {
     clave: "arpegio",
@@ -29,6 +38,9 @@ const FAMILIAS = [
     descripcion: "Las notas de un acorde, una a una",
     tipos: ["mayor", "menor_septima"],
     parametros: ["raiz_midi", "tipo", "traste_minimo", "traste_maximo", "tempo", "direccion"],
+    clave_de_tipos: "tipo",
+    nombres_de_tipos: { mayor: "Mayor", menor_septima: "Menor séptima" },
+    opciones: { direccion: DIRECCIONES },
   },
   {
     clave: "intervalo",
@@ -36,6 +48,9 @@ const FAMILIAS = [
     descripcion: "Suena una nota y tocas la que esta al intervalo pedido",
     tipos: ["tercera_mayor", "quinta_justa"],
     parametros: ["intervalo", "traste_minimo", "traste_maximo", "tempo", "repeticiones"],
+    clave_de_tipos: "intervalo",
+    nombres_de_tipos: { tercera_mayor: "Tercera mayor", quinta_justa: "Quinta justa" },
+    opciones: {},
   },
   {
     clave: "lectura",
@@ -43,6 +58,9 @@ const FAMILIAS = [
     descripcion: "Se nombra una nota y tienes que encontrarla",
     tipos: [],
     parametros: ["cuerda", "traste_minimo", "traste_maximo", "tempo", "repeticiones"],
+    clave_de_tipos: null,
+    nombres_de_tipos: {},
+    opciones: {},
   },
 ];
 
@@ -266,7 +284,8 @@ describe("Ejercicios", () => {
   it("muestra los tipos de la familia elegida, no una lista escrita a mano", async () => {
     render(<Ejercicios />);
     await waitFor(() => expect(screen.getByText("Escalas")).toBeTruthy());
-    expect(screen.getByText("pentatonica_menor")).toBeTruthy();
+    // Con el nombre que publica el servidor, no con la clave.
+    expect(screen.getByText("Pentatónica menor")).toBeTruthy();
   });
 
   it("los controles salen de los parametros que declara la familia", async () => {
@@ -339,7 +358,8 @@ describe("Ejercicios", () => {
   });
 
   it("la clave del tipo no se adivina: no se confunde con otro parametro sin control propio", async () => {
-    // Si claveDeTipos "adivinara" tomando el primer parametro sin control, esta
+    // La clave la publica el servidor en `clave_de_tipos` (etapa 4e). Si la
+    // pantalla la "adivinara" tomando el primer parametro sin control, esta
     // familia (con un parametro extra, sin control, declarado ANTES de 'tipo')
     // elegiria el equivocado en silencio: pintaria "Tipo" sobre
     // 'extra_sin_control' y el verdadero 'tipo' -que tampoco tiene control
@@ -373,6 +393,73 @@ describe("Ejercicios", () => {
       const cuerpo = JSON.parse(String((llamadas[llamadas.length - 1][1] as RequestInit).body));
       expect(cuerpo.parametros).toEqual({ tipo: "mayor" });
     });
+  });
+
+  it("los tipos se enseñan con su nombre y se mandan con su clave", async () => {
+    render(<Ejercicios />);
+    await waitFor(() => expect(screen.getByText("Escalas")).toBeTruthy());
+
+    const tipo = screen.getByLabelText("Tipo") as HTMLSelectElement;
+    const textos = Array.from(tipo.options).map((o) => o.textContent);
+    expect(textos).toEqual(["Por defecto", "Mayor", "Pentatónica menor"]);
+    expect(textos).not.toContain("pentatonica_menor");
+
+    fireEvent.change(tipo, { target: { value: "pentatonica_menor" } });
+    await pulsarEmpezar();
+    await waitFor(() =>
+      expect(ultimoCuerpoEnviado().parametros).toEqual({ tipo: "pentatonica_menor" })
+    );
+  });
+
+  it("un tipo sin nombre publicado se enseña con su clave, no desaparece", async () => {
+    const sinNombres = { ...FAMILIAS[0], nombres_de_tipos: {} };
+    fetchFalso.mockImplementation((url: string) => {
+      if (url.includes("/api/ejercicios/familias")) return responder([sinNombres]);
+      if (url.includes("/api/ejercicios/instrumento")) return responder(INSTRUMENTO);
+      if (url.includes("/api/perfiles")) return responder(PERFILES);
+      return responder(ESTADO_VACIO);
+    });
+    render(<Ejercicios />);
+    await waitFor(() => expect(screen.getByText("Escalas")).toBeTruthy());
+    const tipo = screen.getByLabelText("Tipo") as HTMLSelectElement;
+    expect(Array.from(tipo.options).map((o) => o.textContent)).toContain("pentatonica_menor");
+  });
+
+  it("las direcciones son las que publica la familia, con su nombre", async () => {
+    render(<Ejercicios />);
+    await waitFor(() => expect(screen.getByText("Escalas")).toBeTruthy());
+
+    const direccion = screen.getByLabelText("Dirección") as HTMLSelectElement;
+    expect(Array.from(direccion.options).map((o) => [o.value, o.textContent])).toEqual([
+      ["", "Por defecto"],
+      ["ascendente", "Ascendente"],
+      ["descendente", "Descendente"],
+      ["ambas", "Sube y baja"],
+    ]);
+    fireEvent.change(direccion, { target: { value: "ambas" } });
+    await pulsarEmpezar();
+    await waitFor(() => expect(ultimoCuerpoEnviado().parametros).toEqual({ direccion: "ambas" }));
+  });
+
+  it("si la familia no publica las direcciones no se inventa ninguna", async () => {
+    const sinOpciones = { ...FAMILIAS[0], opciones: {} };
+    fetchFalso.mockImplementation((url: string) => {
+      if (url.includes("/api/ejercicios/familias")) return responder([sinOpciones]);
+      if (url.includes("/api/ejercicios/instrumento")) return responder(INSTRUMENTO);
+      if (url.includes("/api/perfiles")) return responder(PERFILES);
+      return responder(ESTADO_VACIO);
+    });
+    render(<Ejercicios />);
+    await waitFor(() => expect(screen.getByText("Escalas")).toBeTruthy());
+    const direccion = screen.getByLabelText("Dirección") as HTMLSelectElement;
+    expect(Array.from(direccion.options).map((o) => o.value)).toEqual([""]);
+  });
+
+  it("una familia sin clave de tipos no pinta el desplegable de tipo", async () => {
+    render(<Ejercicios />);
+    await waitFor(() => expect(screen.getByText("Escalas")).toBeTruthy());
+    fireEvent.change(screen.getByLabelText("Ejercicio"), { target: { value: "lectura" } });
+    expect(screen.queryByLabelText("Tipo")).toBeNull();
   });
 
   it("cada familia manda solo claves que ella declara", async () => {

@@ -38,3 +38,11 @@ export function limpiasDelInforme(
   }
   return medibles === 0 ? null : { limpias, medibles };
 }
+
+/** Duración en palabras: «42 s», «1 min 05 s». */
+export function textoDeDuracion(segundos: number): string {
+  const enteros = Math.max(0, Math.round(segundos));
+  if (enteros < 60) return `${enteros} s`;
+  const resto = enteros % 60;
+  return `${Math.floor(enteros / 60)} min ${String(resto).padStart(2, "0")} s`;
+}

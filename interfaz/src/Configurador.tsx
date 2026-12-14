@@ -5,18 +5,13 @@ import { cuerdasElegibles, raicesElegibles } from "./presentacionEjercicio";
 import type { FamiliaEjercicio, InstrumentoEjercicio } from "./tiposEjercicio";
 
 /**
- * Direcciones admitidas.
+ * De qué se sacan las opciones de un desplegable, cuando no es un campo libre.
  *
- * Es el único catálogo que esta pantalla todavía tiene escrito: el endpoint de
- * familias publica el NOMBRE del parámetro `direccion` pero no sus valores
- * admisibles (los tiene `nucleo/ejercicios/generadores/comun.py`). Mientras el
- * servidor no los publique, esta lista puede quedarse obsoleta sin que nada
- * avise; está anotado en el informe de esta ola.
+ * `raices` y `cuerdas` salen del instrumento activo. `servidor` son los valores
+ * que la propia familia publica en `opciones`, bajo el nombre del parámetro: esta
+ * pantalla no tiene ninguna lista de valores admitidos escrita.
  */
-const DIRECCIONES = ["ascendente", "descendente", "ambas"];
-
-/** De qué se sacan las opciones de un desplegable, cuando no es un campo libre. */
-type Catalogo = "raices" | "cuerdas" | "direcciones";
+type Catalogo = "raices" | "cuerdas" | "servidor";
 
 interface Control {
   etiqueta: string;
@@ -47,35 +42,13 @@ interface Control {
 const CONTROLES: Record<string, Control> = {
   raiz_midi: { etiqueta: "Raíz", numerico: true, catalogo: "raices" },
   cuerda: { etiqueta: "Cuerda", numerico: true, catalogo: "cuerdas" },
-  direccion: { etiqueta: "Dirección", numerico: false, catalogo: "direcciones" },
+  direccion: { etiqueta: "Dirección", numerico: false, catalogo: "servidor" },
   tempo: { etiqueta: "Tempo (ppm)", numerico: true },
   traste_minimo: { etiqueta: "Traste mínimo", numerico: true },
   traste_maximo: { etiqueta: "Traste máximo", numerico: true },
   repeticiones: { etiqueta: "Repeticiones", numerico: true },
   claves: { etiqueta: "Acordes", numerico: false, propio: "acordes" },
 };
-
-/**
- * Bajo qué clave manda cada familia el valor elegido en el desplegable de tipos.
- *
- * `/api/ejercicios/familias` publica el NOMBRE de cada parámetro, pero no su
- * PAPEL (cuál de ellos hace de "tipo"), así que no hay dato del servidor del
- * que derivarlo sin adivinar. Antes se adivinaba tomando "el primer parámetro
- * sin control propio", y eso elegía la clave equivocada en silencio si una
- * familia llegaba a declarar dos parámetros sin control. Se escribe a mano,
- * por clave de familia, hasta que el endpoint publique el papel de cada
- * parámetro además de su nombre; ese día esta tabla se borra.
- */
-const CLAVE_DE_TIPOS: Record<string, string> = {
-  escala: "tipo",
-  arpegio: "tipo",
-  intervalo: "intervalo",
-  // "lectura" no tiene tipo: no aparece aquí y claveDeTipos devuelve null.
-};
-
-function claveDeTipos(familia: FamiliaEjercicio): string | null {
-  return CLAVE_DE_TIPOS[familia.clave] ?? null;
-}
 
 /**
  * Configurador del ejercicio.
@@ -150,10 +123,15 @@ export function Configurador() {
     });
   };
 
-  const opcionesDe = (catalogo: Catalogo): { valor: string; texto: string }[] => {
+  const opcionesDe = (
+    catalogo: Catalogo,
+    nombre: string
+  ): { valor: string; texto: string }[] => {
     if (catalogo === "raices") return raices.map((r) => ({ valor: String(r.midi), texto: r.nombre }));
     if (catalogo === "cuerdas") return cuerdas.map((n) => ({ valor: String(n), texto: `${n}ª` }));
-    return DIRECCIONES.map((d) => ({ valor: d, texto: d }));
+    // Los valores admitidos los dice la familia. Si no publica ninguno, el
+    // desplegable se queda en «Por defecto»: mejor eso que ofrecer uno inventado.
+    return (familia?.opciones?.[nombre] ?? []).map((o) => ({ valor: o.valor, texto: o.nombre }));
   };
 
   /** El cuerpo que viaja: solo claves que esta familia declara y el usuario tocó. */
@@ -201,7 +179,8 @@ export function Configurador() {
     }
   };
 
-  const claveTipos = familia ? claveDeTipos(familia) : null;
+  // Bajo qué parámetro viaja el tipo lo dice el servidor; aquí no se adivina.
+  const claveTipos = familia?.clave_de_tipos ?? null;
 
   return (
     <div className="configurador">
@@ -229,7 +208,7 @@ export function Configurador() {
                     <option value="">Por defecto</option>
                     {familia.tipos.map((t) => (
                       <option key={t} value={t}>
-                        {t}
+                        {familia.nombres_de_tipos?.[t] ?? t}
                       </option>
                     ))}
                   </select>
@@ -266,7 +245,7 @@ export function Configurador() {
                     onChange={(evento) => cambiar(nombre, evento.target.value)}
                   >
                     <option value="">Por defecto</option>
-                    {opcionesDe(control.catalogo).map((o) => (
+                    {opcionesDe(control.catalogo, nombre).map((o) => (
                       <option key={o.valor} value={o.valor}>
                         {o.texto}
                       </option>

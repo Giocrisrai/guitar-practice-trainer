@@ -1253,6 +1253,20 @@ están en
 y
 [`2026-12-14-oir-un-compas-design.md`](docs/superpowers/specs/2026-12-14-oir-un-compas-design.md).
 
+### Etapa 4e, el configurador deja de enseñar claves
+
+Los desplegables del configurador de ejercicios enseñaban los identificadores del
+núcleo tal cual —«pentatonica_menor», «septima_mayor»— y en orden alfabético.
+Ahora dicen «Pentatónica menor» y «Séptima mayor», los intervalos van de menor a
+mayor y las direcciones se llaman «Ascendente», «Descendente» y «Sube y baja».
+
+Por dentro, `GET /api/ejercicios/familias` publica de cada familia el nombre de
+pantalla de sus tipos, bajo qué parámetro viaja el tipo y los valores admitidos
+de `direccion`. La pantalla tenía las dos últimas cosas escritas a mano, con una
+nota que decía que se borrarían el día que el servidor las publicara. Los nombres
+viven en `servidor/catalogo.py`; una escala nueva del núcleo que no tenga el suyo
+hace fallar una prueba.
+
 De la antigua etapa 4 quedan **guardar audio en disco** —que pide una decisión
 tuya de privacidad— y los efectos, los dos sin diseño.
 
