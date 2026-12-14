@@ -2,9 +2,10 @@ import {
   calificacion,
   frasesDeFallos,
   textoDeFallos,
+  textoDeIntento,
   textoDesviacion,
 } from "./presentacionEjercicio";
-import type { InformeServidor } from "./tiposEjercicio";
+import type { InformeServidor, IntentoAnterior } from "./tiposEjercicio";
 
 interface Props {
   informe: InformeServidor;
@@ -16,10 +17,16 @@ interface Props {
    * por abajo» no dice nada.
    */
   deOido?: boolean;
+  /**
+   * Las veces anteriores que se terminó este mismo ejercicio en la sesión. Se
+   * enseñan tal cual, sin decir si esta fue mejor: con notas sorteadas y tempos
+   * distintos, eso lo juzga quien las lee.
+   */
+  anteriores?: IntentoAnterior[];
 }
 
 /** Informe final de un ejercicio completado. */
-export function Informe({ informe, onReiniciar, deOido = false }: Props) {
+export function Informe({ informe, onReiniciar, deOido = false, anteriores = [] }: Props) {
   const total = informe.notas.length;
   // Que nota cuenta como "dificil" (INTENTOS_NOTA_DIFICIL) lo decide el
   // nucleo, no la interfaz: notas_dificiles llega ya calculada en el informe.
@@ -41,6 +48,18 @@ export function Informe({ informe, onReiniciar, deOido = false }: Props) {
 
       {informe.regularidad_ms !== null && (
         <p className="regularidad-informe">Regularidad: {informe.regularidad_ms} ms</p>
+      )}
+
+      {anteriores.length > 0 && (
+        <div className="intentos-anteriores">
+          <h3>Las veces anteriores en esta sesión</h3>
+          <ol>
+            {anteriores.map((intento, i) => (
+              // El orden no cambia y no hay otra identidad: son intentos pasados.
+              <li key={i}>{textoDeIntento(intento)}</li>
+            ))}
+          </ol>
+        </div>
       )}
 
       {deOido && (

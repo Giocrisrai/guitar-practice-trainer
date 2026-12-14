@@ -145,6 +145,18 @@ export interface InformeCambiosServidor {
   cuerdas_problematicas: number[];
 }
 
+/** Un ejercicio de notas ya terminado en esta sesión, en resumen. */
+export interface IntentoAnterior {
+  ejercicio: string;
+  tempo: number;
+  notas: number;
+  aciertos_a_la_primera: number;
+  /** Notas equivocadas que sonaron en todo el ejercicio. */
+  fallos: number;
+  /** Notas que se acertaron con la respuesta ya enseñada. */
+  con_ayuda: number;
+}
+
 /** Lo que comparten los dos tipos de estado, de acordes y de notas. */
 interface EstadoEjercicioComun {
   ejercicio: EjercicioServidor | null;
@@ -167,6 +179,12 @@ interface EstadoEjercicioComun {
    * escribe la nota en vez de pedir una que nadie ha oído.
    */
   referencia_disponible: boolean;
+  /**
+   * Las veces anteriores que se terminó este mismo ejercicio desde que arrancó
+   * el servidor, de la más antigua a la más reciente. La que se acaba de
+   * terminar no está: esa es el informe.
+   */
+  intentos_anteriores: IntentoAnterior[];
 }
 
 /**

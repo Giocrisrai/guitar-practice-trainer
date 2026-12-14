@@ -186,6 +186,7 @@ function estadoEnCurso(
     metronomo_pausado: false,
     metronomo_pedido: true,
     referencia_disponible: false,
+    intentos_anteriores: [],
     ...cambios,
   };
 }
@@ -711,6 +712,31 @@ describe("Ejercicios", () => {
     );
   });
 
+  it("el informe enseña las veces anteriores de la sesion, con su tempo", async () => {
+    render(<Ejercicios />);
+    await waitFor(() => expect(WebSocketFalso.ultimo).not.toBeNull());
+    const estado = estadoCompletado(false);
+    estado.intentos_anteriores = [
+      { ejercicio: "e", tempo: 60, notas: 8, aciertos_a_la_primera: 5, fallos: 4, con_ayuda: 0 },
+      { ejercicio: "e", tempo: 90, notas: 8, aciertos_a_la_primera: 6, fallos: 2, con_ayuda: 1 },
+    ];
+    WebSocketFalso.ultimo!.enviar(estado);
+
+    await waitFor(() =>
+      expect(screen.getByText("Las veces anteriores en esta sesión")).toBeTruthy()
+    );
+    expect(screen.getByText("5 de 8 a la primera, a 60 ppm")).toBeTruthy();
+    expect(screen.getByText("6 de 8 a la primera, a 90 ppm (1 nota con ayuda)")).toBeTruthy();
+  });
+
+  it("la primera vez el informe no habla de veces anteriores", async () => {
+    render(<Ejercicios />);
+    await waitFor(() => expect(WebSocketFalso.ultimo).not.toBeNull());
+    WebSocketFalso.ultimo!.enviar(estadoCompletado(false));
+    await waitFor(() => expect(screen.getByText("Afinación nota a nota")).toBeTruthy());
+    expect(screen.queryByText("Las veces anteriores en esta sesión")).toBeNull();
+  });
+
   it("el informe de un ejercicio que no es de oido no habla de confusiones", async () => {
     render(<Ejercicios />);
     await waitFor(() => expect(WebSocketFalso.ultimo).not.toBeNull());
@@ -873,6 +899,7 @@ describe("Ejercicios", () => {
       metronomo_pausado: false,
       metronomo_pedido: true,
       referencia_disponible: false,
+      intentos_anteriores: [],
       ...cambios,
     };
   }

@@ -1281,9 +1281,26 @@ semitono y la distancia típica.
   aparecería como un fallo de octava que no tocaste; con guitarra real no se ha
   medido cuánto pasa.
 - No se guarda en el historial: no hay todavía «esta semana confundes menos».
+  Dentro de una sesión, ver la etapa 4g.
 
 El diseño está en
 [`2026-12-14-informe-de-oido-design.md`](docs/superpowers/specs/2026-12-14-informe-de-oido-design.md).
+
+### Etapa 4g, los intentos de la sesión
+
+Al repetir un ejercicio, el informe lista cómo fueron las veces anteriores: «5 de
+8 a la primera, a 60 ppm». Sirve para ver si la tercera pasada por la misma
+escala fue mejor que la primera.
+
+- **Vive en memoria**: al cerrar el servidor se pierde. No va al historial en
+  disco.
+- Se listan los intentos, no se dice «mejoraste»: en lectura, eco e intervalos
+  las notas se sortean cada vez y el tempo puede cambiar.
+- Solo cuentan los ejercicios terminados, y solo los de notas; los cambios de
+  acordes quedan fuera.
+
+El diseño está en
+[`2026-12-14-intentos-de-la-sesion-design.md`](docs/superpowers/specs/2026-12-14-intentos-de-la-sesion-design.md).
 
 De la antigua etapa 4 quedan **guardar audio en disco** —que pide una decisión
 tuya de privacidad— y los efectos, los dos sin diseño.

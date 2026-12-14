@@ -5,6 +5,7 @@ import type {
   EjercicioServidor,
   InformeServidor,
   InstrumentoEjercicio,
+  IntentoAnterior,
   ResumenDeFallos,
 } from "./tiposEjercicio";
 
@@ -243,4 +244,17 @@ export function frasesDeFallos(resumen: ResumenDeFallos): string[] {
     );
   }
   return frases;
+}
+
+/**
+ * Un intento anterior, en una línea: «5 de 8 a la primera, a 60 ppm».
+ *
+ * El tempo va siempre: el mismo ejercicio se puede repetir más deprisa, y «6 de
+ * 8» a 90 no es peor que «7 de 8» a 60. Las notas con la respuesta enseñada se
+ * dicen solo si las hubo.
+ */
+export function textoDeIntento(intento: IntentoAnterior): string {
+  const base = `${intento.aciertos_a_la_primera} de ${intento.notas} a la primera, a ${intento.tempo} ppm`;
+  if (intento.con_ayuda === 0) return base;
+  return `${base} (${contar(intento.con_ayuda, "nota", "notas")} con ayuda)`;
 }

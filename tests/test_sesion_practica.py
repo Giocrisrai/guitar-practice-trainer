@@ -476,3 +476,176 @@ def test_la_sesion_deja_leer_seguido_lo_que_la_captura_entrega():
     sesion_audio.detener()
     # Con la captura cerrada el total viejo ya no significa nada.
     assert sesion_audio.leer_desde(total) == (None, None)
+
+
+# --- Etapa 4g: los intentos de la sesion ---------------------------------------
+
+
+def practica_sin_hilo() -> SesionPractica:
+    """Una sesion de practica cuyo audio no corre: los cuadros los da la prueba.
+
+    Con `practica()` el hilo de analisis alimenta al evaluador por su cuenta con
+    el Mi grave de `CapturaFalsa`, y aqui hace falta decidir cada nota.
+    """
+    sesion = Sesion(
+        Configuracion(dispositivo=3),
+        crear_captura=lambda **kw: CapturaFalsa(**kw),
+        listar=lambda: [CABLE],
+    )
+    return SesionPractica(sesion, salida=SalidaCapturada().salida)
+
+
+class Guitarrista:
+    """Toca notas sobre una `SesionPractica`, cuadro a cuadro, con su reloj."""
+
+    PASO = 0.021
+
+    def __init__(self, sesion: SesionPractica) -> None:
+        self.sesion = sesion
+        self.instante = 0.0
+
+    def _cuadros(self, resultado, cuantos: int) -> None:
+        for _ in range(cuantos):
+            self.sesion._observar(resultado, self.instante)
+            self.instante += self.PASO
+
+    def tocar(self, midi: int) -> None:
+        from nucleo.analisis.pipeline import ResultadoAnalisis
+        from nucleo.musica import Posicion, nombre_de_midi
+
+        self._cuadros(
+            ResultadoAnalisis(estado="silencio", frecuencia=0.0, confianza=0.0, nivel_db=-95.0), 3
+        )
+        self._cuadros(
+            ResultadoAnalisis(
+                estado="nota",
+                frecuencia=110.0,
+                confianza=0.95,
+                nivel_db=-30.0,
+                nota=nombre_de_midi(midi),
+                cents=0.0,
+                posiciones=[Posicion(cuerda=6, traste=0)],
+                cuerda_objetivo=6,
+                afinada=True,
+            ),
+            8,
+        )
+
+    def completar(self, fallando_la_primera: int = 0) -> None:
+        """Toca el ejercicio entero; antes de la primera nota, tantos fallos."""
+        notas = self.sesion.ejercicio.notas
+        for _ in range(fallando_la_primera):
+            self.tocar(notas[0].midi + 1)
+        for nota in notas:
+            self.tocar(nota.midi)
+
+
+def test_sin_haber_terminado_nada_no_hay_intentos_anteriores():
+    sesion = practica_sin_hilo()
+    assert sesion.estado()["intentos_anteriores"] == []
+    sesion.iniciar(sesion.generar("escala"), con_metronomo=False)
+    assert sesion.estado()["intentos_anteriores"] == []
+    sesion.detener()
+
+
+def test_el_intento_que_se_acaba_de_terminar_no_es_un_anterior():
+    """El informe que se esta leyendo no se compara consigo mismo."""
+    sesion = practica_sin_hilo()
+    sesion.iniciar(sesion.generar("escala"), con_metronomo=False)
+    Guitarrista(sesion).completar()
+    estado = sesion.estado()
+    assert estado["evaluacion"]["completado"] is True
+    assert estado["intentos_anteriores"] == []
+    sesion.detener()
+
+
+def test_repetir_el_mismo_ejercicio_trae_el_intento_anterior():
+    sesion = practica_sin_hilo()
+    ejercicio = sesion.generar("escala", tempo=70)
+    sesion.iniciar(ejercicio, con_metronomo=False)
+    Guitarrista(sesion).completar(fallando_la_primera=2)
+
+    sesion.iniciar(ejercicio, con_metronomo=False)
+    # Ya al empezar la segunda vez se sabe como fue la primera.
+    assert sesion.estado()["intentos_anteriores"] == [
+        {
+            "ejercicio": ejercicio.clave,
+            "tempo": 70,
+            "notas": len(ejercicio.notas),
+            "aciertos_a_la_primera": len(ejercicio.notas) - 1,
+            "fallos": 2,
+            "con_ayuda": 0,
+        }
+    ]
+    Guitarrista(sesion).completar()
+    # Terminada la segunda, el anterior sigue siendo solo la primera.
+    anteriores = sesion.estado()["intentos_anteriores"]
+    assert [i["fallos"] for i in anteriores] == [2]
+
+    sesion.iniciar(ejercicio, con_metronomo=False)
+    assert [i["fallos"] for i in sesion.estado()["intentos_anteriores"]] == [2, 0]
+    sesion.detener()
+
+
+def test_un_ejercicio_distinto_no_ve_los_intentos_de_otro():
+    sesion = practica_sin_hilo()
+    sesion.iniciar(sesion.generar("escala"), con_metronomo=False)
+    Guitarrista(sesion).completar()
+    sesion.iniciar(sesion.generar("arpegio"), con_metronomo=False)
+    assert sesion.estado()["intentos_anteriores"] == []
+    sesion.detener()
+
+
+def test_el_mismo_ejercicio_a_otro_tempo_si_se_compara_y_dice_su_tempo():
+    sesion = practica_sin_hilo()
+    sesion.iniciar(sesion.generar("escala", tempo=60), con_metronomo=False)
+    Guitarrista(sesion).completar()
+    sesion.iniciar(sesion.generar("escala", tempo=90), con_metronomo=False)
+    assert [i["tempo"] for i in sesion.estado()["intentos_anteriores"]] == [60]
+    sesion.detener()
+
+
+def test_un_ejercicio_abandonado_a_medias_no_deja_intento():
+    sesion = practica_sin_hilo()
+    ejercicio = sesion.generar("escala")
+    sesion.iniciar(ejercicio, con_metronomo=False)
+    Guitarrista(sesion).tocar(ejercicio.notas[0].midi)
+    sesion.iniciar(ejercicio, con_metronomo=False)
+    assert sesion.estado()["intentos_anteriores"] == []
+    sesion.detener()
+
+
+def test_un_ejercicio_terminado_se_apunta_una_sola_vez():
+    """Los cuadros que siguen llegando tras completarlo no lo duplican."""
+    sesion = practica_sin_hilo()
+    ejercicio = sesion.generar("escala")
+    sesion.iniciar(ejercicio, con_metronomo=False)
+    guitarrista = Guitarrista(sesion)
+    guitarrista.completar()
+    guitarrista.tocar(ejercicio.notas[0].midi)
+    guitarrista.tocar(ejercicio.notas[0].midi)
+    sesion.iniciar(ejercicio, con_metronomo=False)
+    assert len(sesion.estado()["intentos_anteriores"]) == 1
+    sesion.detener()
+
+
+def test_la_sesion_no_recuerda_mas_intentos_que_su_tope(monkeypatch):
+    import servidor.ejercicios as modulo
+
+    monkeypatch.setattr(modulo, "MAXIMO_DE_INTENTOS_RECORDADOS", 2)
+    sesion = practica_sin_hilo()
+    ejercicio = sesion.generar("escala")
+    for fallos in (3, 2, 1):
+        sesion.iniciar(ejercicio, con_metronomo=False)
+        Guitarrista(sesion).completar(fallando_la_primera=fallos)
+    sesion.iniciar(ejercicio, con_metronomo=False)
+    assert [i["fallos"] for i in sesion.estado()["intentos_anteriores"]] == [2, 1]
+    sesion.detener()
+
+
+def test_detenido_el_ejercicio_no_hay_anteriores_que_ensenar():
+    sesion = practica_sin_hilo()
+    sesion.iniciar(sesion.generar("escala"), con_metronomo=False)
+    Guitarrista(sesion).completar()
+    sesion.detener()
+    assert sesion.estado()["intentos_anteriores"] == []

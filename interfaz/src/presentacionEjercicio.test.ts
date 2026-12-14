@@ -14,6 +14,7 @@ import {
   posicionesAcertadas,
   raicesElegibles,
   textoDeFallos,
+  textoDeIntento,
   textoDesviacion,
 } from "./presentacionEjercicio";
 
@@ -333,5 +334,22 @@ describe("frasesDeFallos", () => {
       fallos: 2, por_arriba: 1, por_abajo: 1, de_octava: 0, a_un_semitono: 0, distancia_mediana: 4,
     });
     expect(frases).toHaveLength(2);
+  });
+});
+
+describe("textoDeIntento", () => {
+  const intento = { ejercicio: "e", tempo: 60, notas: 8, aciertos_a_la_primera: 5, fallos: 4, con_ayuda: 0 };
+
+  it("dice los aciertos, el total y el tempo", () => {
+    expect(textoDeIntento(intento)).toBe("5 de 8 a la primera, a 60 ppm");
+  });
+
+  it("las notas con ayuda se dicen solo si las hubo, con su plural", () => {
+    expect(textoDeIntento({ ...intento, con_ayuda: 1 })).toBe(
+      "5 de 8 a la primera, a 60 ppm (1 nota con ayuda)"
+    );
+    expect(textoDeIntento({ ...intento, con_ayuda: 3 })).toBe(
+      "5 de 8 a la primera, a 60 ppm (3 notas con ayuda)"
+    );
   });
 });

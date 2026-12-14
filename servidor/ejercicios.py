@@ -33,6 +33,12 @@ GENERADORES: dict[str, Callable[..., Ejercicio]] = {
 
 
 
+# Cuantos ejercicios terminados recuerda la sesion. Es un tope para que un
+# servidor abierto dias no crezca sin fin, no un numero pensado: a un ejercicio
+# por minuto son mas de tres horas.
+MAXIMO_DE_INTENTOS_RECORDADOS = 200
+
+
 class SesionPractica:
     """Propietaria del ejercicio en curso, su evaluador, su metronomo y su tono.
 
@@ -62,6 +68,14 @@ class SesionPractica:
         # no distingue "no hay salida de audio" (hay que avisar) de "no lo quise"
         # (no hay nada que avisar), y la interfaz no puede decir la verdad.
         self._metronomo_pedido = False
+        # Los ejercicios de notas terminados desde que arrancó el servidor, del
+        # más antiguo al más reciente. Vive en memoria y nada más: el hilo de
+        # análisis no escribe en disco. Es una tupla que se sustituye entera, de
+        # modo que quien la lee desde otro hilo ve la de antes o la de después,
+        # nunca una a medias, y no hace falta candado.
+        self._intentos: tuple[dict, ...] = ()
+        # Si el ejercicio en curso ya dejó su intento apuntado.
+        self._anotado = False
 
     @property
     def activa(self) -> bool:
@@ -105,8 +119,51 @@ class SesionPractica:
         if evaluador is None:
             return
         estado = evaluador.procesar(resultado, instante)
+        if estado.completado and not self._anotado:
+            self._anotar(evaluador)
         self._sonar_referencia(estado)
         self._ajustar_metronomo()
+
+    def _anotar(self, evaluador: EvaluadorEjercicio) -> None:
+        """Apunta el ejercicio recién terminado entre los intentos de la sesión.
+
+        Una vez por ejercicio, en el cuadro en que se completa. Solo los
+        terminados: uno abandonado a medias no se compara con nada. Corre en el
+        hilo de análisis, así que no espera ni escribe en ningún sitio: construye
+        una tupla nueva y la publica.
+        """
+        ejercicio = self._ejercicio
+        if ejercicio is None:
+            return
+        resultado = evaluador.resultado()
+        intento = {
+            "ejercicio": ejercicio.clave,
+            "tempo": ejercicio.tempo,
+            "notas": len(resultado.notas),
+            "aciertos_a_la_primera": resultado.aciertos_a_la_primera,
+            "fallos": resultado.resumen_de_fallos()["fallos"],
+            "con_ayuda": sum(1 for nota in resultado.notas if nota.ayuda_mostrada),
+        }
+        self._intentos = (*self._intentos, intento)[-MAXIMO_DE_INTENTOS_RECORDADOS:]
+        self._anotado = True
+
+    def intentos_anteriores(self) -> list[dict]:
+        """Las veces que YA se terminó este mismo ejercicio en la sesión.
+
+        «El mismo» es la misma clave: la misma familia con los mismos
+        parámetros. En lectura, eco e intervalos las notas se sortean cada vez,
+        así que no es la misma secuencia sino la misma dificultad; el tempo sí
+        puede cambiar de un intento a otro, y por eso cada intento dice el suyo.
+
+        El que se acaba de terminar no cuenta como anterior: ese es el informe
+        que se está leyendo.
+        """
+        ejercicio = self._ejercicio
+        if ejercicio is None:
+            return []
+        intentos, anotado = self._intentos, self._anotado
+        propios = [dict(i) for i in intentos if i["ejercicio"] == ejercicio.clave]
+        return propios[:-1] if anotado and propios else propios
 
     def _observar_acordes(self, instante: float) -> None:
         """Alimenta al evaluador de cambios con su propia ventana de audio.
@@ -213,6 +270,7 @@ class SesionPractica:
         """
         self.detener()
         self._metronomo_pedido = con_metronomo
+        self._anotado = False
         self._ejercicio = ejercicio
         if ejercicio.acordes:
             self._evaluador_cambios = EvaluadorCambios(ejercicio)
@@ -332,4 +390,7 @@ class SesionPractica:
             # salida de audio no se puede hacer de oido, y la pantalla tiene que
             # saberlo para escribir la nota en vez de pedir una que nadie oyo.
             "referencia_disponible": reproductor is not None and reproductor.activo,
+            # Las veces anteriores que se termino este mismo ejercicio, para que
+            # el informe pueda decir si esta fue mejor. Solo de esta sesion.
+            "intentos_anteriores": self.intentos_anteriores(),
         }
