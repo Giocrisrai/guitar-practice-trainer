@@ -782,8 +782,11 @@ export function Carril({ peticion = null }: PropiedadesCarril) {
     fetch("/api/ejercicios/familias")
       .then((r) => r.json())
       .then((datos: FamiliaEjercicio[]) => {
-        setFamilias(datos);
-        if (datos.length > 0) setFamilia(datos[0].clave);
+        // El eco no se ofrece aquí: en el carril las notas vienen escritas, y
+        // un ejercicio de tocar lo que suena sin verlo no tiene nada que hacer.
+        const ofrecidas = datos.filter((f) => !f.sin_carril);
+        setFamilias(ofrecidas);
+        if (ofrecidas.length > 0) setFamilia(ofrecidas[0].clave);
       });
   }, []);
 

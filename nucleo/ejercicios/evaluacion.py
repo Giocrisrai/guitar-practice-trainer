@@ -37,6 +37,7 @@ __all__ = [
     "CUADROS_PARA_OLVIDAR_NOTA",
     "INTENTOS_PARA_AYUDA",
     "SEGUNDOS_PARA_AYUDA",
+    "SEGUNDOS_PARA_AYUDA_DE_OIDO",
     "VENTANA_ATAQUE_COMO_ONSET_S",
     "EstadoEvaluacion",
     "EvaluadorEjercicio",
@@ -64,6 +65,14 @@ INTENTOS_PARA_AYUDA = 5
 # intento de ESTA nota: la cola de la nota anterior, que se resolvio y sigue
 # sonando, no cuenta (ver `DetectorPulsaciones.senal_de_nota_nueva`).
 SEGUNDOS_PARA_AYUDA = 12.0
+
+# Lo mismo para un ejercicio de oido (`Ejercicio.de_oido`), donde la ayuda no
+# resalta una posicion que ya se sabia leer: ESCRIBE la respuesta. Buscar una
+# nota de oido es tantear, volver a escuchar y tantear otra vez, y doce segundos
+# de eso no es estar atascado. NO ESTA CALIBRADO: treinta es "bastante mas que
+# doce" y nada mas; calibrarlo pide ver cuanto tarda alguien de verdad en
+# encontrar una nota de oido cuando la acaba encontrando.
+SEGUNDOS_PARA_AYUDA_DE_OIDO = 30.0
 
 
 @dataclass(frozen=True)

@@ -153,6 +153,10 @@ body {
 .contador-progreso { color: var(--tenue); font-size: 13px; margin: 4px 0 16px; }
 .nota-actual { font-size: 56px; font-weight: 300; text-align: center; margin: 16px 0; }
 .mensaje-fallo { color: var(--desviada); text-align: center; }
+.oido { text-align: center; }
+.oido button { margin-top: 0; }
+.instruccion-oido { color: var(--tenue); margin: 0 0 8px; }
+.anterior-oido { color: var(--tenue); font-size: 13px; text-align: center; }
 .ejercicio-en-curso button, .informe button {
   margin-top: 16px; background: var(--panel); color: var(--texto);
   border: 1px solid var(--borde); border-radius: 6px; padding: 8px 16px; cursor: pointer;

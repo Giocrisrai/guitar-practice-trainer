@@ -46,6 +46,12 @@ export interface EjercicioServidor {
   acordes: AcordeEjercicio[];
   tempo: number;
   perfil: string;
+  /**
+   * Si la respuesta NO se escribe: la pantalla calla el nombre de la nota y su
+   * sitio en el mástil, y lo único que hay es lo que suena. Lo decide el
+   * generador (intervalos y eco), no esta pantalla.
+   */
+  de_oido: boolean;
 }
 
 export interface EvaluacionServidor {
@@ -137,6 +143,12 @@ interface EstadoEjercicioComun {
    * de "el usuario lo desmarco" (no hay nada que avisar).
    */
   metronomo_pedido: boolean;
+  /**
+   * Si hay con qué hacer sonar la nota de referencia. Un ejercicio de oído sin
+   * salida de audio no se puede hacer de oído: con esto a `false` la pantalla
+   * escribe la nota en vez de pedir una que nadie ha oído.
+   */
+  referencia_disponible: boolean;
 }
 
 /**
@@ -169,6 +181,11 @@ export interface FamiliaEjercicio {
   descripcion: string;
   tipos: string[];
   parametros: string[];
+  /**
+   * Si la familia NO se ofrece en el carril. Solo la trae el eco: en el carril
+   * las notas vienen escritas, y ahí sería un ejercicio de lectura.
+   */
+  sin_carril?: boolean;
 }
 
 /** Una cuerda del instrumento activo, tal y como la manda /api/ejercicios/instrumento. */

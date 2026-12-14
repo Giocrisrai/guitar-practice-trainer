@@ -14,6 +14,7 @@ Free, open-source guitar practice software for macOS: plug in a Rocksmith Real T
 
 - **Tuner and fretboard monitor** driven by real-time pitch detection.
 - **Exercises** (scales, arpeggios, intervals, sight-reading, chord changes) graded on note, intonation and timing.
+- **Ear training you answer on the guitar**: a note sounds, nothing is written, and you find it on the fretboard.
 - **Play-along lane** for Guitar Pro, MusicXML, MIDI and text-tab files, with bar loops, adjustable tempo and the piece playing in the background.
 - **"What to practice"**: after each run it proposes the bars that went worst.
 
@@ -47,7 +48,9 @@ ajustable. Etapa 3d: un **gemelo digital** —un guitarrista sintético que gene
 audio de verdad y lo mete por donde entra el cable— para poder ver la sesión
 correr sin tener la guitarra enchufada. Etapa 3e: **la pieza suena de fondo
 mientras la tocas**, sintetizada de la partitura —y antes de encenderla hay que
-leer lo del micrófono, que está al principio de esa sección.
+leer lo del micrófono, que está al principio de esa sección. Etapa 4a: el
+historial y la pantalla **Qué practicar**. Etapa 4b: **ejercicios de oído**, en
+los que la nota suena y no se escribe.
 
 ## Requisitos
 
@@ -116,9 +119,10 @@ configuración. El valor vigente se muestra siempre junto al botón.
 
 ### Ejercicios
 
-Junto al afinador hay un módulo de ejercicios con cinco familias: escalas,
-arpegios, intervalos, lectura (posiciones sueltas en el mástil) y **cambios de
-acorde** (ver más abajo, porque funciona distinto). Las cuatro primeras: cada
+Junto al afinador hay un módulo de ejercicios con seis familias: escalas,
+arpegios, intervalos, lectura (posiciones sueltas en el mástil), **eco** (de
+oído, ver más abajo) y **cambios de acorde** (ver más abajo, porque funciona
+distinto). Las cinco primeras: cada
 ejercicio se resuelve nota a nota: mientras no toques la nota pedida el
 ejercicio no avanza, y si te equivocas se te dice qué nota sonó en su lugar.
 Una nota correcta pero desafinada **sí** cuenta como acierto —la afinación no
@@ -126,11 +130,29 @@ bloquea el avance—, y su desviación en cents queda registrada para el informe
 final. Si fallas la misma nota cinco veces seguidas, el mástil la resalta
 para ayudarte a encontrarla.
 
-En los ejercicios de intervalo el software **hace sonar la nota de referencia**
-por los altavoces al entrar en cada nota, y tú tocas la que está al intervalo
-pedido: eso es lo que los convierte en entrenamiento de oído y no en otro
-ejercicio de lectura. Si no hay salida de audio disponible, el ejercicio sigue
-sin el tono, igual que sigue sin metrónomo.
+**Los dos ejercicios de oído** —intervalos y eco— no escriben la nota que hay
+que tocar: en su sitio hay un «?», y el mástil no la rotula. Lo único que tienes
+es lo que suena por los altavoces.
+
+- **Eco**: suena una nota y la buscas en el mástil. Por defecto entre los trastes
+  0 y 5; se ensancha con los mismos controles que la lectura.
+- **Intervalos**: suena la nota de partida y tocas la que está al intervalo que
+  dice el título, por encima.
+
+El botón **Volver a oír** repite la referencia las veces que haga falta. Si
+fallas, la pantalla dice qué nota sonó y si la que buscas es **más aguda o más
+grave**, sin nombrarla; al acertar dice cuál era. La octava cuenta. La ayuda del
+mástil sigue existiendo —a los cinco fallos, o a los 30 segundos de estar
+buscando— y entonces sí escribe la nota y dónde está; acertar así no cuenta
+como «a la primera» en el informe.
+
+Si no hay salida de audio, estos ejercicios arrancan igual pero **con la nota
+escrita y un aviso**: pedir de oído una nota que nadie ha oído sería una
+adivinanza. El eco no se ofrece en el carril, donde las notas vienen escritas.
+
+**Nadie lo ha oído todavía**: el entorno de desarrollo no abre audio. Falta
+comprobar con altavoces de verdad que las notas graves se distinguen y que seis
+décimas de tono bastan.
 
 Al perder la señal (el cable desenchufado, por ejemplo) el ejercicio se
 **pausa**: el metrónomo calla y el temporizador de la ayuda deja de contar.
@@ -1193,8 +1215,17 @@ en un momento en que no se podía discutir. Lleva siete decisiones marcadas como
 suyas y una sección final con lo que hace falta del usuario; nada de eso está
 acordado todavía.
 
-Y las otras tres de la antigua etapa 4 —grabación de audio, entrenamiento de
-oído, efectos— siguen sin diseño.
+### Etapa 4b, el oído
+
+El ejercicio de intervalos se llamaba «entrenamiento de oído» y escribía en
+pantalla la nota que había que tocar, así que se resolvía leyendo. La 4b lo
+arregla y añade el **eco**; lo que hace está en **Ejercicios**, arriba, y el
+diseño con sus nueve decisiones sin acordar en
+[`docs/superpowers/specs/2026-12-14-entrenamiento-de-oido-design.md`](docs/superpowers/specs/2026-12-14-entrenamiento-de-oido-design.md).
+También lo escribió Claude sin conversación previa.
+
+Las otras dos de la antigua etapa 4 —grabación de audio y efectos— siguen sin
+diseño.
 
 ## Licencia
 

@@ -246,6 +246,32 @@ describe("Carril", () => {
     );
   });
 
+  it("no ofrece las familias que el servidor marca sin carril", async () => {
+    // El eco es tocar lo que suena sin verlo escrito, y el carril lo escribe.
+    const eco = {
+      clave: "eco",
+      nombre: "Eco: toca lo que suena",
+      descripcion: "",
+      tipos: [],
+      parametros: ["cuerda"],
+      sin_carril: true,
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) => {
+        const direccion = String(url);
+        if (direccion.includes("/api/ejercicios/familias")) return responder([eco, ...FAMILIAS]);
+        if (direccion.includes("/api/perfiles")) return responder(PERFILES);
+        return responder(ESTADO_APAGADO);
+      })
+    );
+    render(<Carril />);
+    const selector = (await screen.findByLabelText("Ejercicio")) as HTMLSelectElement;
+    expect(Array.from(selector.options).map((o) => o.value)).toEqual(["arpegio", "escala"]);
+    // Y la elegida de partida es la primera OFRECIDA, no la primera que llegó.
+    expect(selector.value).toBe("arpegio");
+  });
+
   it("no pinta nada hasta que hay pieza", async () => {
     vi.stubGlobal("fetch", crearFetchFalso());
     render(<Carril />);

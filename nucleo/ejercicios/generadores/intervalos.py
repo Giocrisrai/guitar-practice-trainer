@@ -79,4 +79,7 @@ def generar_intervalo(
         notas=notas,
         tempo=tempo,
         perfil=perfil_clave,
+        # La nota objetivo no se escribe en pantalla: se llega a ella oyendo la
+        # referencia y contando el intervalo, que es lo que el ejercicio entrena.
+        de_oido=True,
     )

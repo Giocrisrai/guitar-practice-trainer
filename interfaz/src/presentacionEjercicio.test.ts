@@ -4,9 +4,12 @@ import {
   calificacion,
   cuerdasElegibles,
   fraccionProgreso,
+  instruccionDeOido,
   mensajeDeFallo,
   midiDeNombre,
+  nombreDeLaAnterior,
   nombreDeMidi,
+  pistaDeOido,
   posicionesAcertadas,
   raicesElegibles,
   textoDesviacion,
@@ -162,6 +165,7 @@ describe("posicionesAcertadas", () => {
     descripcion: "",
     tempo: 80,
     perfil: "guitarra_estandar",
+    de_oido: false,
     acordes: [],
     notas: [
       { midi: 40, nombre: "E2", posiciones: [{ cuerda: 6, traste: 0 }], pulsos: 1, referencia_midi: null },
@@ -202,5 +206,60 @@ describe("posicionesAcertadas", () => {
   it("sin ejercicio o sin informe no hay capa tenue", () => {
     expect(posicionesAcertadas(null, informe([{ indice: 0, cents: 0 }]))).toEqual([]);
     expect(posicionesAcertadas(ejercicio, null)).toEqual([]);
+  });
+});
+
+describe("pistaDeOido", () => {
+  it("dice lo que sono y hacia donde buscar, sin nombrar la nota pedida", () => {
+    expect(pistaDeOido(52, "F3")).toBe("Sonó F3: la que buscas es más grave");
+    expect(pistaDeOido(52, "D#3")).toBe("Sonó D#3: la que buscas es más aguda");
+    expect(pistaDeOido(52, "F3")).not.toContain("E3");
+  });
+
+  it("una octava equivocada tambien tiene sentido", () => {
+    expect(pistaDeOido(52, "E2")).toBe("Sonó E2: la que buscas es más aguda");
+    expect(pistaDeOido(52, "E4")).toBe("Sonó E4: la que buscas es más grave");
+  });
+
+  it("sin fallo o sin nota no hay pista", () => {
+    expect(pistaDeOido(52, null)).toBeNull();
+    expect(pistaDeOido(null, "F3")).toBeNull();
+  });
+
+  it("si no entiende lo que sono no se inventa un sentido", () => {
+    expect(pistaDeOido(52, "???")).toBe("Sonó ???: no es esa");
+  });
+});
+
+describe("instruccionDeOido", () => {
+  it("en el eco se toca lo que suena", () => {
+    expect(instruccionDeOido(52, 52)).toBe("Toca la nota que suena.");
+  });
+
+  it("en un intervalo lo que suena es la nota de partida", () => {
+    expect(instruccionDeOido(52, 48)).toMatch(/nota de partida/);
+  });
+});
+
+describe("nombreDeLaAnterior", () => {
+  const informe = {
+    ejercicio: "e",
+    completado: false,
+    notas: [
+      { indice: 0, midi: 40, nombre: "E2", intentos: 1, cents: 2, instante: 0, ayuda_mostrada: false },
+    ],
+    aciertos_a_la_primera: 1,
+    desviacion_mediana_cents: 2,
+    regularidad_ms: null,
+    notas_dificiles: [],
+  };
+
+  it("nombra la nota que se acaba de acertar", () => {
+    expect(nombreDeLaAnterior(informe, 1)).toBe("E2");
+  });
+
+  it("en la primera nota no hay anterior", () => {
+    expect(nombreDeLaAnterior(informe, 0)).toBeNull();
+    expect(nombreDeLaAnterior(null, 1)).toBeNull();
   });
 });

@@ -136,6 +136,7 @@ function estadoEnCurso(
       descripcion: "",
       tempo: 80,
       perfil: "guitarra_estandar",
+      de_oido: false,
       acordes: [],
       notas: [
         { midi: 40, nombre: "E2", posiciones: [{ cuerda: 6, traste: 0 }], pulsos: 1, referencia_midi: null },
@@ -165,6 +166,7 @@ function estadoEnCurso(
     metronomo: true,
     metronomo_pausado: false,
     metronomo_pedido: true,
+    referencia_disponible: false,
     ...cambios,
   };
 }
@@ -481,6 +483,99 @@ describe("Ejercicios", () => {
     expect(container.querySelectorAll(".traste.tenue").length).toBe(1);
   });
 
+  /** Un ejercicio de oido en curso: suena G2 y se pide C3 (una cuarta). */
+  function estadoDeOido(cambios: Partial<EstadoEjercicioNotas> = {}): EstadoEjercicioNotas {
+    const estado = estadoEnCurso({ referencia_disponible: true, ...cambios });
+    estado.ejercicio = { ...estado.ejercicio!, nombre: "Intervalo: cuarta justa", de_oido: true };
+    estado.evaluacion!.nota_actual = { ...estado.evaluacion!.nota_actual!, referencia_midi: 43 };
+    return estado;
+  }
+
+  it("un ejercicio de oido no escribe la nota ni la rotula en el mastil", async () => {
+    const { container } = render(<Ejercicios />);
+    await waitFor(() => expect(WebSocketFalso.ultimo).not.toBeNull());
+    WebSocketFalso.ultimo!.enviar(estadoDeOido());
+
+    await waitFor(() => expect(screen.getByLabelText("Nota oculta")).toBeTruthy());
+    expect(screen.queryByText("C3")).toBeNull();
+    expect(screen.queryByText(/Ahora:/)).toBeNull();
+    expect(container.querySelectorAll(".traste.activo").length).toBe(0);
+    expect(screen.getByText(/nota de partida/)).toBeTruthy();
+    // La que ya se acerto si se dice: une el sonido con el nombre.
+    expect(screen.getByText("La anterior era E2")).toBeTruthy();
+  });
+
+  it("en el eco la instruccion es tocar lo que suena", async () => {
+    render(<Ejercicios />);
+    await waitFor(() => expect(WebSocketFalso.ultimo).not.toBeNull());
+    const estado = estadoDeOido();
+    estado.evaluacion!.nota_actual!.referencia_midi = 48;
+    WebSocketFalso.ultimo!.enviar(estado);
+    await waitFor(() => expect(screen.getByText("Toca la nota que suena.")).toBeTruthy());
+  });
+
+  it("de oido el fallo da una pista y no nombra la nota pedida", async () => {
+    render(<Ejercicios />);
+    await waitFor(() => expect(WebSocketFalso.ultimo).not.toBeNull());
+    const estado = estadoDeOido();
+    estado.evaluacion!.ultimo_fallo = "A2";
+    WebSocketFalso.ultimo!.enviar(estado);
+
+    await waitFor(() =>
+      expect(screen.getByText("Sonó A2: la que buscas es más aguda")).toBeTruthy()
+    );
+    expect(screen.queryByText(/Esperaba/)).toBeNull();
+    expect(screen.queryByText(/C3/)).toBeNull();
+  });
+
+  it("volver a oir pide la referencia al servidor", async () => {
+    render(<Ejercicios />);
+    await waitFor(() => expect(WebSocketFalso.ultimo).not.toBeNull());
+    WebSocketFalso.ultimo!.enviar(estadoDeOido());
+
+    fireEvent.click(await screen.findByRole("button", { name: "Volver a oír" }));
+    expect(
+      fetchFalso.mock.calls.some(
+        ([url, opciones]) =>
+          url === "/api/ejercicios/referencia" &&
+          (opciones as RequestInit | undefined)?.method === "POST"
+      )
+    ).toBe(true);
+  });
+
+  it("de oido la ayuda si escribe la nota y su sitio, y se puede seguir oyendo", async () => {
+    const { container } = render(<Ejercicios />);
+    await waitFor(() => expect(WebSocketFalso.ultimo).not.toBeNull());
+    const estado = estadoDeOido();
+    estado.evaluacion!.ayuda_visible = true;
+    WebSocketFalso.ultimo!.enviar(estado);
+
+    await waitFor(() => expect(screen.getByText("C3")).toBeTruthy());
+    expect(screen.queryByLabelText("Nota oculta")).toBeNull();
+    expect(container.querySelectorAll(".traste.activo").length).toBe(1);
+    expect(screen.getByRole("button", { name: "Volver a oír" })).toBeTruthy();
+  });
+
+  it("de oido sin salida de audio la nota va escrita y se avisa", async () => {
+    render(<Ejercicios />);
+    await waitFor(() => expect(WebSocketFalso.ultimo).not.toBeNull());
+    WebSocketFalso.ultimo!.enviar(estadoDeOido({ referencia_disponible: false }));
+
+    await waitFor(() => expect(screen.getByText(/Sin sonido/)).toBeTruthy());
+    expect(screen.getByText("C3")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Volver a oír" })).toBeNull();
+  });
+
+  it("un ejercicio que no es de oido no ofrece volver a oir ni calla nada", async () => {
+    render(<Ejercicios />);
+    await waitFor(() => expect(WebSocketFalso.ultimo).not.toBeNull());
+    WebSocketFalso.ultimo!.enviar(estadoEnCurso({ referencia_disponible: true }));
+
+    await waitFor(() => expect(screen.getByText("C3")).toBeTruthy());
+    expect(screen.queryByRole("button", { name: "Volver a oír" })).toBeNull();
+    expect(screen.queryByText(/La anterior era/)).toBeNull();
+  });
+
   it("muestra el informe al completar el ejercicio, con la desviacion de cada nota", async () => {
     render(<Ejercicios />);
     await waitFor(() => expect(WebSocketFalso.ultimo).not.toBeNull());
@@ -615,6 +710,7 @@ describe("Ejercicios", () => {
         descripcion: "",
         tempo: 60,
         perfil: "guitarra_estandar",
+        de_oido: false,
         notas: [],
         acordes: [acorde, acorde],
       },
@@ -632,6 +728,7 @@ describe("Ejercicios", () => {
       metronomo: true,
       metronomo_pausado: false,
       metronomo_pedido: true,
+      referencia_disponible: false,
       ...cambios,
     };
   }

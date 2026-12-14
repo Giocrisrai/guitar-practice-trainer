@@ -5,7 +5,14 @@ import { DiagramaAcorde } from "./DiagramaAcorde";
 import { Informe } from "./Informe";
 import { InformeCambios } from "./InformeCambios";
 import { Mastil } from "./Mastil";
-import { fraccionProgreso, mensajeDeFallo, posicionesAcertadas } from "./presentacionEjercicio";
+import {
+  fraccionProgreso,
+  instruccionDeOido,
+  mensajeDeFallo,
+  nombreDeLaAnterior,
+  pistaDeOido,
+  posicionesAcertadas,
+} from "./presentacionEjercicio";
 import type { PerfilAfinacion } from "./tipos";
 import { useEjercicio } from "./useEjercicio";
 
@@ -31,6 +38,10 @@ export function Ejercicios() {
 
   const reiniciar = () => {
     fetch("/api/ejercicios/detener", { method: "POST" });
+  };
+
+  const volverAOir = () => {
+    fetch("/api/ejercicios/referencia", { method: "POST" });
   };
 
   const ejercicio = estado?.ejercicio ?? null;
@@ -109,7 +120,19 @@ export function Ejercicios() {
     // siempre (ver `notaObjetivo` en Mastil).
     const posiciones = evaluacion.ayuda_visible ? notaActual?.posiciones ?? [] : [];
     const tenues = posicionesAcertadas(ejercicio, informe);
-    const mensaje = mensajeDeFallo(notaActual?.nombre ?? null, evaluacion.ultimo_fallo);
+
+    // Un ejercicio de oído calla la nota: ni su nombre ni el rótulo del mástil,
+    // y el fallo se dice sin nombrarla. Deja de callarla en dos casos, y los dos
+    // se avisan: cuando el servidor decide ayudar, y cuando no hay con qué hacer
+    // sonar la referencia —pedir de oído una nota que nadie ha oído no es un
+    // ejercicio, es una adivinanza—.
+    const deOido = ejercicio?.de_oido === true;
+    const sinSonido = deOido && estado?.referencia_disponible !== true;
+    const aCiegas = deOido && !sinSonido && !evaluacion.ayuda_visible;
+    const mensaje = aCiegas
+      ? pistaDeOido(notaActual?.midi ?? null, evaluacion.ultimo_fallo)
+      : mensajeDeFallo(notaActual?.nombre ?? null, evaluacion.ultimo_fallo);
+    const anterior = deOido ? nombreDeLaAnterior(informe, evaluacion.indice) : null;
 
     return (
       <section className="ejercicio-en-curso">
@@ -133,16 +156,44 @@ export function Ejercicios() {
           {evaluacion.indice} / {evaluacion.total}
         </p>
 
-        <div className="nota-actual">{notaActual?.nombre ?? "—"}</div>
+        {sinSonido && (
+          <p className="aviso-metronomo">
+            Sin sonido: no hay salida de audio para la nota de referencia, así que la nota va
+            escrita y esto no entrena el oído.
+          </p>
+        )}
+
+        {aCiegas ? (
+          <div className="nota-actual" aria-label="Nota oculta">
+            ?
+          </div>
+        ) : (
+          <div className="nota-actual">{notaActual?.nombre ?? "—"}</div>
+        )}
+
+        {deOido && !sinSonido && notaActual && (
+          <div className="oido">
+            <p className="instruccion-oido">
+              {aCiegas
+                ? instruccionDeOido(notaActual.midi, notaActual.referencia_midi)
+                : "Te la enseño: tócala y escucha cómo suena."}
+            </p>
+            <button type="button" onClick={volverAOir}>
+              Volver a oír
+            </button>
+          </div>
+        )}
 
         {mensaje && <p className="mensaje-fallo">{mensaje}</p>}
+
+        {anterior && <p className="anterior-oido">La anterior era {anterior}</p>}
 
         {perfil && (
           <Mastil
             perfil={perfil}
             posiciones={posiciones}
             posicionesTenues={tenues}
-            notaObjetivo={notaActual?.nombre ?? null}
+            notaObjetivo={aCiegas ? null : notaActual?.nombre ?? null}
           />
         )}
 

@@ -118,7 +118,7 @@ def test_las_familias_traen_sus_parametros_y_valores_admitidos(cliente):
     """Asi el configurador se construye solo, sin listas escritas a mano."""
     familias = cliente.get("/api/ejercicios/familias").json()
     claves = {f["clave"] for f in familias}
-    assert claves == {"escala", "arpegio", "intervalo", "lectura", "cambios"}
+    assert claves == {"escala", "arpegio", "intervalo", "lectura", "eco", "cambios"}
     escala = next(f for f in familias if f["clave"] == "escala")
     assert "mayor" in escala["tipos"]
     assert "pentatonica_menor" in escala["tipos"]
@@ -235,3 +235,45 @@ def test_iniciar_con_un_parametro_del_tipo_erroneo_tambien_da_400(cliente):
         json={"familia": "lectura", "parametros": {"repeticiones": "tres"}},
     )
     assert respuesta.status_code == 400
+
+
+# --- Etapa 4b: el oido ---------------------------------------------------------
+
+
+def test_el_eco_se_ofrece_como_ejercicio_y_no_en_el_carril(cliente):
+    """En el carril las notas vienen escritas: ahi el eco no entrena el oido."""
+    familias = cliente.get("/api/ejercicios/familias").json()
+    eco = next(f for f in familias if f["clave"] == "eco")
+    assert eco["sin_carril"] is True
+    assert eco["parametros"] == ["cuerda", "traste_minimo", "traste_maximo", "tempo", "repeticiones"]
+    # Las demas siguen ofreciendose en el carril: no llevan la marca.
+    assert [f["clave"] for f in familias if f.get("sin_carril")] == ["eco"]
+
+
+def test_un_ejercicio_de_oido_viaja_marcado_como_tal(cliente):
+    def generado(familia: str) -> dict:
+        return cliente.post(
+            "/api/ejercicios/generar", json={"familia": familia, "parametros": {}}
+        ).json()
+
+    assert generado("eco")["de_oido"] is True
+    assert generado("intervalo")["de_oido"] is True
+    assert generado("lectura")["de_oido"] is False
+    assert generado("escala")["de_oido"] is False
+    assert generado("cambios")["de_oido"] is False
+
+
+def test_volver_a_oir_por_http(cliente):
+    # Sin ejercicio no hay nada que repetir, y no es un error.
+    respuesta = cliente.post("/api/ejercicios/referencia")
+    assert respuesta.status_code == 200
+    assert respuesta.json() == {"sonando": False}
+
+    inicial = cliente.post(
+        "/api/ejercicios/iniciar",
+        json={"familia": "eco", "parametros": {"repeticiones": 2}, "con_metronomo": False},
+    ).json()
+    assert inicial["referencia_disponible"] is True
+    assert cliente.post("/api/ejercicios/referencia").json() == {"sonando": True}
+    cliente.post("/api/ejercicios/detener")
+    assert cliente.post("/api/ejercicios/referencia").json() == {"sonando": False}

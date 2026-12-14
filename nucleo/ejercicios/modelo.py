@@ -103,6 +103,13 @@ class Ejercicio:
     """Un ejercicio generado: que tocar, en que orden y a que tempo.
 
     Trae notas sueltas o acordes, nunca las dos cosas: ver `__post_init__`.
+
+    de_oido dice que la respuesta NO se escribe: la pantalla calla el nombre de
+    la nota y su sitio en el mastil, y lo unico que el alumno tiene es lo que
+    suena. Es un dato del ejercicio y no una decision de la pantalla porque es
+    el generador quien sabe si lo que entrena es el oido o la lectura; sin el,
+    el ejercicio de intervalos hacia sonar la referencia y a la vez rotulaba la
+    nota que habia que tocar, y se resolvia leyendo.
     """
 
     clave: str
@@ -112,6 +119,7 @@ class Ejercicio:
     tempo: int
     perfil: str
     acordes: tuple[AcordeEsperado, ...] = ()
+    de_oido: bool = False
 
     def __post_init__(self) -> None:
         """Un ejercicio tiene notas o acordes, nunca las dos y nunca ninguna.
@@ -129,6 +137,16 @@ class Ejercicio:
             )
         if not self.notas and not self.acordes:
             raise ValueError(f"El ejercicio '{self.clave}' esta vacio")
+        if self.de_oido and any(n.referencia_midi is None for n in self.notas):
+            raise ValueError(
+                f"El ejercicio '{self.clave}' es de oido y tiene notas sin "
+                "referencia: no habria nada que oir"
+            )
+        if self.de_oido and self.acordes:
+            raise ValueError(
+                f"El ejercicio '{self.clave}' es de oido y trae acordes: los "
+                "acordes no tienen nota de referencia"
+            )
 
     def __len__(self) -> int:
         """Cuantos pasos tiene: acordes si es de acordes, notas si es de notas."""
@@ -143,6 +161,7 @@ class Ejercicio:
             "acordes": [a.a_dict() for a in self.acordes],
             "tempo": self.tempo,
             "perfil": self.perfil,
+            "de_oido": self.de_oido,
         }
 
 

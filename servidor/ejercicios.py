@@ -6,12 +6,18 @@ from typing import Callable
 from nucleo.afinaciones import PERFILES
 from nucleo.analisis.acordes import VENTANA_ACORDES, DetectorAcordes
 from nucleo.ejercicios.cambios import EvaluadorCambios
-from nucleo.ejercicios.evaluacion import EstadoEvaluacion, EvaluadorEjercicio
+from nucleo.ejercicios.evaluacion import (
+    SEGUNDOS_PARA_AYUDA,
+    SEGUNDOS_PARA_AYUDA_DE_OIDO,
+    EstadoEvaluacion,
+    EvaluadorEjercicio,
+)
 from nucleo.ejercicios.generadores.acordes import generar_cambios
 from nucleo.ejercicios.generadores.arpegios import generar_arpegio
 from nucleo.ejercicios.generadores.escalas import generar_escala
 from nucleo.ejercicios.generadores.intervalos import generar_intervalo
 from nucleo.ejercicios.generadores.lectura import generar_lectura
+from nucleo.ejercicios.generadores.oido import generar_eco
 from nucleo.ejercicios.modelo import Ejercicio
 from nucleo.sintesis import Metronomo, ReproductorTonos, SalidaAudio
 from servidor.sesion import Sesion
@@ -21,6 +27,7 @@ GENERADORES: dict[str, Callable[..., Ejercicio]] = {
     "arpegio": generar_arpegio,
     "intervalo": generar_intervalo,
     "lectura": generar_lectura,
+    "eco": generar_eco,
     "cambios": generar_cambios,
 }
 
@@ -148,6 +155,34 @@ class SesionPractica:
             return
         reproductor.pedir(nota.referencia_midi, self._sesion_audio.configuracion.referencia_a4)
 
+    def repetir_referencia(self) -> bool:
+        """Vuelve a hacer sonar la referencia de la nota actual. No bloquea.
+
+        Es lo que hace practicable un ejercicio de oido: la referencia suena una
+        vez al entrar en la nota y dura seis decimas, y quien la esta buscando en
+        el mastil necesita oirla otra vez despues de tantear. Sin esto, la unica
+        forma de volver a oirla era fallar hasta que la ayuda la escribiera.
+
+        Devuelve False -y no lanza- cuando no hay nada que repetir: sin ejercicio
+        de notas en curso, con el ejercicio ya terminado, en una nota sin
+        referencia o sin salida de audio. Quien llama es un boton, y un boton
+        pulsado a destiempo no es un error.
+
+        No toca `_indice_referencia`: repetir no es entrar en una nota nueva, y
+        moverlo haria que el siguiente cuadro la diera por no sonada.
+        """
+        evaluador = self._evaluador
+        with self._candado_referencia:
+            reproductor = self._reproductor
+        if evaluador is None or reproductor is None:
+            return False
+        nota = evaluador.estado.nota_actual
+        if nota is None or nota.referencia_midi is None:
+            return False
+        return reproductor.pedir(
+            nota.referencia_midi, self._sesion_audio.configuracion.referencia_a4
+        )
+
     def _ajustar_metronomo(self) -> None:
         """Pausa el metronomo mientras no hay senal, y lo reanuda al volver.
 
@@ -194,7 +229,14 @@ class SesionPractica:
                 referencia_a4=self._sesion_audio.configuracion.referencia_a4,
             )
         else:
-            self._evaluador = EvaluadorEjercicio(ejercicio)
+            # De oido la ayuda escribe la respuesta, asi que espera mas antes de
+            # darla: ver SEGUNDOS_PARA_AYUDA_DE_OIDO.
+            self._evaluador = EvaluadorEjercicio(
+                ejercicio,
+                segundos_para_ayuda=(
+                    SEGUNDOS_PARA_AYUDA_DE_OIDO if ejercicio.de_oido else SEGUNDOS_PARA_AYUDA
+                ),
+            )
         with self._candado_referencia:
             self._indice_referencia = -1
 
@@ -271,6 +313,8 @@ class SesionPractica:
         # la forma de lo que llega dentro, y "es_de_acordes" se lo dice.
         evaluador = self._evaluador or self._evaluador_cambios
         metronomo = self._metronomo
+        with self._candado_referencia:
+            reproductor = self._reproductor
         return {
             "ejercicio": None if self._ejercicio is None else self._ejercicio.a_dict(),
             "es_de_acordes": self._evaluador_cambios is not None,
@@ -284,4 +328,8 @@ class SesionPractica:
             # Si se pidio, para que la interfaz sepa si "metronomo: False" es un
             # problema del que avisar o simplemente lo que el usuario eligio.
             "metronomo_pedido": self._metronomo_pedido,
+            # Si hay con que hacer sonar la referencia. Un ejercicio de oido sin
+            # salida de audio no se puede hacer de oido, y la pantalla tiene que
+            # saberlo para escribir la nota en vez de pedir una que nadie oyo.
+            "referencia_disponible": reproductor is not None and reproductor.activo,
         }

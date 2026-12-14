@@ -48,9 +48,10 @@ def practica(perfil: str = "guitarra_estandar") -> SesionPractica:
     return SesionPractica(sesion, salida=SalidaCapturada().salida)
 
 
-def test_las_cinco_familias_estan_registradas():
-    # "cambios" la anade la etapa 2b, y es la unica que produce acordes.
-    assert set(GENERADORES) == {"escala", "arpegio", "intervalo", "lectura", "cambios"}
+def test_las_seis_familias_estan_registradas():
+    # "cambios" la anade la etapa 2b, y es la unica que produce acordes. "eco" la
+    # anade la 4b: suena una nota y hay que encontrarla.
+    assert set(GENERADORES) == {"escala", "arpegio", "intervalo", "lectura", "eco", "cambios"}
 
 
 def test_generar_devuelve_un_ejercicio_de_la_familia_pedida():
@@ -292,4 +293,132 @@ def test_al_perder_la_senal_el_metronomo_se_pausa_y_al_volver_se_reanuda():
             break
         time.sleep(0.02)
     assert sesion.estado()["metronomo_pausado"] is False
+    sesion.detener()
+
+
+# --- Etapa 4b: el oido ---------------------------------------------------------
+
+
+def practica_con_captura() -> tuple[SesionPractica, SalidaCapturada]:
+    captura = SalidaCapturada()
+    sesion_audio = Sesion(
+        Configuracion(dispositivo=3),
+        crear_captura=lambda **kw: CapturaFalsa(**kw),
+        listar=lambda: [CABLE],
+    )
+    sesion_audio.iniciar()
+    return SesionPractica(sesion_audio, salida=captura.salida), captura
+
+
+def esperar_bloques(captura: SalidaCapturada, cuantos: int) -> None:
+    for _ in range(200):
+        if len(captura.bloques) >= cuantos:
+            return
+        time.sleep(0.01)
+
+
+def test_el_eco_hace_sonar_la_misma_nota_que_pide():
+    """En el eco la referencia ES la respuesta: lo que suena es lo que se toca."""
+    sesion, captura = practica_con_captura()
+    ejercicio = sesion.generar("eco", repeticiones=3, semilla=1)
+    sesion.iniciar(ejercicio, con_metronomo=False)
+    esperar_bloques(captura, 1)
+    sesion.detener()
+
+    assert len(captura.bloques) == 1
+    esperada = midi_a_frecuencia(ejercicio.notas[0].midi)
+    assert frecuencia_dominante(captura.muestras) == pytest.approx(esperada, rel=0.03)
+
+
+def test_volver_a_oir_hace_sonar_otra_vez_la_referencia_de_la_nota_actual():
+    """Sin esto la referencia suena seis decimas y no vuelve: buscar una nota de
+    oido pide oirla mas de una vez.
+    """
+    sesion, captura = practica_con_captura()
+    ejercicio = sesion.generar("intervalo", repeticiones=3, semilla=1)
+    sesion.iniciar(ejercicio, con_metronomo=False)
+    esperar_bloques(captura, 1)
+
+    assert sesion.repetir_referencia() is True
+    esperar_bloques(captura, 2)
+    sesion.detener()
+
+    assert len(captura.bloques) == 2
+    esperada = midi_a_frecuencia(ejercicio.notas[0].referencia_midi)
+    # Dos veces el mismo tono: cada mitad de lo escrito suena en la referencia.
+    mitad = captura.bloques[0]
+    assert frecuencia_dominante(captura.muestras[:mitad]) == pytest.approx(esperada, rel=0.03)
+    assert frecuencia_dominante(captura.muestras[mitad:]) == pytest.approx(esperada, rel=0.03)
+
+
+def test_volver_a_oir_no_hace_que_la_referencia_se_repita_sola_despues():
+    """Repetir no es entrar en una nota nueva: no desarma el "ya sono"."""
+    sesion, captura = practica_con_captura()
+    sesion.iniciar(sesion.generar("eco", repeticiones=3, semilla=1), con_metronomo=False)
+    esperar_bloques(captura, 1)
+    sesion.repetir_referencia()
+    esperar_bloques(captura, 2)
+    time.sleep(0.4)  # unos veinte cuadros de analisis mas
+    sesion.detener()
+
+    assert len(captura.bloques) == 2
+
+
+def test_volver_a_oir_sin_nada_que_repetir_dice_que_no_y_no_falla():
+    sesion, captura = practica_con_captura()
+    assert sesion.repetir_referencia() is False  # sin ejercicio
+
+    sesion.iniciar(sesion.generar("lectura", repeticiones=2, semilla=1), con_metronomo=False)
+    assert sesion.repetir_referencia() is False  # lectura no tiene referencia
+    sesion.detener()
+
+    sesion.iniciar(sesion.generar("cambios"), con_metronomo=False)
+    assert sesion.repetir_referencia() is False  # los acordes tampoco
+    sesion.detener()
+    assert captura.bloques == ()
+
+
+def test_el_estado_dice_si_hay_con_que_hacer_sonar_la_referencia():
+    """Un ejercicio de oido sin altavoces no se puede hacer de oido, y la
+    pantalla tiene que saberlo para escribir la nota en vez de callarla.
+    """
+    sesion, _ = practica_con_captura()
+    assert sesion.estado()["referencia_disponible"] is False  # sin ejercicio
+
+    sesion.iniciar(sesion.generar("eco", repeticiones=2, semilla=1), con_metronomo=False)
+    assert sesion.estado()["referencia_disponible"] is True
+    sesion.detener()
+
+    sesion.iniciar(sesion.generar("lectura", repeticiones=2, semilla=1), con_metronomo=False)
+    assert sesion.estado()["referencia_disponible"] is False
+    sesion.detener()
+
+
+def test_sin_salida_de_audio_el_eco_arranca_y_dice_que_no_hay_referencia():
+    sesion_audio = Sesion(
+        Configuracion(dispositivo=3),
+        crear_captura=lambda **kw: CapturaFalsa(**kw),
+        listar=lambda: [CABLE],
+    )
+    sesion_audio.iniciar()
+    sesion = SesionPractica(sesion_audio, salida=SalidaCapturada(fallar_al_abrir=True).salida)
+    sesion.iniciar(sesion.generar("eco", repeticiones=2, semilla=1), con_metronomo=False)
+
+    assert sesion.activa is True
+    assert sesion.estado()["referencia_disponible"] is False
+    assert sesion.repetir_referencia() is False
+    sesion.detener()
+
+
+def test_de_oido_la_ayuda_por_tiempo_espera_mas():
+    """La ayuda de un ejercicio de oido escribe la respuesta, asi que tarda mas."""
+    from nucleo.ejercicios.evaluacion import SEGUNDOS_PARA_AYUDA, SEGUNDOS_PARA_AYUDA_DE_OIDO
+
+    assert SEGUNDOS_PARA_AYUDA_DE_OIDO > SEGUNDOS_PARA_AYUDA
+    sesion, _ = practica_con_captura()
+    sesion.iniciar(sesion.generar("eco", repeticiones=2, semilla=1), con_metronomo=False)
+    assert sesion._evaluador.segundos_para_ayuda == SEGUNDOS_PARA_AYUDA_DE_OIDO
+    sesion.detener()
+    sesion.iniciar(sesion.generar("lectura", repeticiones=2, semilla=1), con_metronomo=False)
+    assert sesion._evaluador.segundos_para_ayuda == SEGUNDOS_PARA_AYUDA
     sesion.detener()

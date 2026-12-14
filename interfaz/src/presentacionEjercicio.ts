@@ -139,3 +139,51 @@ export function calificacion(aciertosALaPrimera: number, total: number): string 
   if (proporcion >= 0.5) return "Bien, con algunas que costaron";
   return "Hay material para practicar";
 }
+
+/**
+ * La pista tras un fallo en un ejercicio de oído: qué sonó y hacia dónde buscar.
+ *
+ * Es el hermano de `mensajeDeFallo` para cuando la nota pedida no se puede
+ * nombrar: «Esperaba E3 y sonó F3» escribiría la respuesta. Lo que sí se dice es
+ * lo que el alumno tocó —el afinador ya lo enseña— y si la que busca queda más
+ * arriba o más abajo, que es lo que un profesor diría al lado.
+ *
+ * No decide nada: compara dos alturas que el servidor ya publica. Si el nombre
+ * de lo que sonó no se entiende, se dice que no es esa y no se inventa un
+ * sentido.
+ */
+export function pistaDeOido(esperadaMidi: number | null, sonada: string | null): string | null {
+  if (esperadaMidi === null || sonada === null) return null;
+  const sonadaMidi = midiDeNombre(sonada);
+  if (sonadaMidi === null || sonadaMidi === esperadaMidi) return `Sonó ${sonada}: no es esa`;
+  const sentido = esperadaMidi > sonadaMidi ? "más aguda" : "más grave";
+  return `Sonó ${sonada}: la que buscas es ${sentido}`;
+}
+
+/**
+ * Qué se le pide al alumno en un ejercicio de oído, en una frase.
+ *
+ * En el eco la referencia ES la respuesta (`referencia_midi === midi`); en los
+ * intervalos suena la nota de partida y el intervalo lo dice el título del
+ * ejercicio, que viene del núcleo. Aquí no se nombra ningún intervalo: eso sería
+ * repetir en la interfaz la tabla de `teoria.py`.
+ */
+export function instruccionDeOido(midi: number, referenciaMidi: number | null): string {
+  if (referenciaMidi === midi) return "Toca la nota que suena.";
+  return "Suena la nota de partida: toca la que está a ese intervalo por encima.";
+}
+
+/**
+ * El nombre de la nota que se acaba de acertar, o null si la actual es la primera.
+ *
+ * En un ejercicio de oído la nota se calla mientras se busca; decirla en cuanto
+ * se acierta es lo que une el sonido con el nombre, y ya no regala nada.
+ */
+export function nombreDeLaAnterior(
+  informe: InformeServidor | null,
+  indiceActual: number
+): string | null {
+  if (informe === null) return null;
+  const anterior = informe.notas.find((n) => n.indice === indiceActual - 1 && n.cents !== null);
+  return anterior?.nombre ?? null;
+}

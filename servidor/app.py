@@ -647,6 +647,16 @@ def crear_app(
                 "parametros": ["cuerda", "traste_minimo", "traste_maximo", "tempo", "repeticiones"],
             },
             {
+                "clave": "eco",
+                "nombre": "Eco: toca lo que suena",
+                "descripcion": "Suena una nota y la buscas en el mastil, sin verla escrita",
+                "tipos": [],
+                "parametros": ["cuerda", "traste_minimo", "traste_maximo", "tempo", "repeticiones"],
+                # En el carril las notas vienen escritas: ahi este ejercicio
+                # seria uno de lectura con otro nombre, asi que no se ofrece.
+                "sin_carril": True,
+            },
+            {
                 "clave": "cambios",
                 "nombre": "Cambios de acorde",
                 "descripcion": "Alterna acordes y mide cuanto tardas en cambiar",
@@ -690,6 +700,15 @@ def crear_app(
     def detener_ejercicio() -> dict:
         app.state.practica.detener()
         return app.state.practica.estado()
+
+    @app.post("/api/ejercicios/referencia")
+    def repetir_referencia() -> dict:
+        """Vuelve a hacer sonar la nota de referencia de la nota actual.
+
+        Responde siempre 200: `sonando` dice si habia algo que repetir. Pulsar el
+        boton sin ejercicio, o sin altavoces, no es una peticion mal hecha.
+        """
+        return {"sonando": app.state.practica.repetir_referencia()}
 
     @app.get("/api/ejercicios/estado")
     def leer_estado_ejercicio() -> dict:

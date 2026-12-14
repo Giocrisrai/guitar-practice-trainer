@@ -52,7 +52,10 @@ def test_el_ejercicio_se_serializa_para_la_interfaz():
         "acordes",
         "tempo",
         "perfil",
+        # Etapa 4b: si la pantalla tiene que callar la nota.
+        "de_oido",
     }
+    assert datos["de_oido"] is False
     assert datos["acordes"] == []
     assert datos["notas"][0] == {
         "midi": 40,
@@ -214,3 +217,29 @@ def test_el_resultado_se_serializa_para_la_interfaz():
     # La nota con 3 intentos o mas es la unica que aparece como dificil: el
     # umbral (INTENTOS_NOTA_DIFICIL) lo decide el nucleo, no la interfaz.
     assert [n["indice"] for n in datos["notas_dificiles"]] == [1]
+
+
+# --- Etapa 4b: el oido ---------------------------------------------------------
+
+
+def test_un_ejercicio_no_es_de_oido_salvo_que_lo_diga():
+    from nucleo.ejercicios.generadores.lectura import generar_lectura
+
+    ejercicio = generar_lectura(repeticiones=2, semilla=1)
+    assert ejercicio.de_oido is False
+    assert ejercicio.a_dict()["de_oido"] is False
+
+
+def test_un_ejercicio_de_oido_sin_nada_que_oir_se_rechaza():
+    """Callar la nota y no hacer sonar nada dejaria al alumno sin ningun dato."""
+    from dataclasses import replace
+
+    import pytest
+
+    from nucleo.ejercicios.generadores.acordes import generar_cambios
+    from nucleo.ejercicios.generadores.lectura import generar_lectura
+
+    with pytest.raises(ValueError, match="sin referencia"):
+        replace(generar_lectura(repeticiones=2, semilla=1), de_oido=True)
+    with pytest.raises(ValueError, match="acordes"):
+        replace(generar_cambios(), de_oido=True)
