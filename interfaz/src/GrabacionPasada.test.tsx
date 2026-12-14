@@ -1,9 +1,15 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 import { GrabacionPasada, textoDeDuracion } from "./GrabacionPasada";
 
-const GRABACION = { disponible: true, duracion_s: 42.3, recortada: false, maximo_s: 300 };
+const GRABACION = {
+  disponible: true,
+  duracion_s: 42.3,
+  recortada: false,
+  maximo_s: 300,
+  compases: [18, 19],
+};
 
 describe("textoDeDuracion", () => {
   it("por debajo del minuto son segundos", () => {
@@ -61,5 +67,41 @@ describe("GrabacionPasada", () => {
   it("sin recorte no hay aviso", () => {
     render(<GrabacionPasada grabacion={GRABACION} arranque={3} />);
     expect(screen.queryByText(/solo se conserva el final/)).toBeNull();
+  });
+
+  it("con un compás pedido suena ese compás, y arranca solo", () => {
+    render(<GrabacionPasada grabacion={GRABACION} arranque={3} compas={19} />);
+    expect(screen.getByRole("heading", { name: "Cómo sonó el compás 19" })).toBeTruthy();
+    const audio = document.querySelector("audio")!;
+    expect(audio.getAttribute("src")).toBe("/api/piezas/grabacion?v=3-42.3&compas=19");
+    expect(audio.autoplay).toBe(true);
+    expect(screen.getByText(/un segundo de entrada/)).toBeTruthy();
+  });
+
+  it("la pasada entera no arranca sola", () => {
+    render(<GrabacionPasada grabacion={GRABACION} arranque={3} />);
+    expect(document.querySelector("audio")!.autoplay).toBe(false);
+  });
+
+  it("de un compás suelto se vuelve a la pasada entera", () => {
+    const alVolver = vi.fn();
+    render(<GrabacionPasada grabacion={GRABACION} arranque={3} compas={19} alVolver={alVolver} />);
+    fireEvent.click(screen.getByRole("button", { name: "Oír la pasada entera" }));
+    expect(alVolver).toHaveBeenCalledTimes(1);
+  });
+
+  it("un compás del que no hay audio no se pide: se queda la pasada entera", () => {
+    render(<GrabacionPasada grabacion={GRABACION} arranque={3} compas={7} />);
+    expect(document.querySelector("audio")!.getAttribute("src")).toBe(
+      "/api/piezas/grabacion?v=3-42.3",
+    );
+    expect(screen.getByRole("heading", { name: "Cómo sonó" })).toBeTruthy();
+  });
+
+  it("cambiar de compás monta un reproductor nuevo, no reutiliza el cargado", () => {
+    const { rerender } = render(<GrabacionPasada grabacion={GRABACION} arranque={3} compas={18} />);
+    const primero = document.querySelector("audio");
+    rerender(<GrabacionPasada grabacion={GRABACION} arranque={3} compas={19} />);
+    expect(document.querySelector("audio")).not.toBe(primero);
   });
 });

@@ -48,6 +48,12 @@ class GrabadoraDePasada:
         self._maximo_muestras = int(self.maximo_s * self.frecuencia_muestreo)
         self._candado = threading.Lock()
         self._bloques: deque[np.ndarray] = deque()
+        # De que momento de la pasada es cada bloque: (vuelta, compas), o None si
+        # no era de ningun compas (la cuenta atras, una pausa, el final). Va en
+        # paralelo a `_bloques`, una marca por bloque. Es lo que permite oir un
+        # compas suelto sin que el nucleo de audio sepa nada de compases: quien
+        # anota dice de que compas es lo que anota.
+        self._marcas: deque[tuple[int, int] | None] = deque()
         self._muestras = 0
         self._abierta = False
         self._recortada = False
@@ -56,6 +62,7 @@ class GrabadoraDePasada:
         """Tira lo grabado y empieza de cero."""
         with self._candado:
             self._bloques.clear()
+            self._marcas.clear()
             self._muestras = 0
             self._abierta = True
             self._recortada = False
@@ -69,8 +76,14 @@ class GrabadoraDePasada:
     def abierta(self) -> bool:
         return self._abierta
 
-    def anotar(self, bloque: np.ndarray) -> None:
+    def anotar(
+        self, bloque: np.ndarray, compas: int | None = None, vuelta: int = 0
+    ) -> None:
         """Anade un bloque de muestras en [-1, 1]. Cerrada, no hace nada.
+
+        `compas` es el compas que estaba sonando cuando llego el bloque, y
+        `vuelta` en que repeticion del bucle; sin compas, el bloque se graba
+        igual pero no es de ninguno (ver `tramo_del_compas`).
 
             int16 = round(clip(x, -1, 1) · 32767)
 
@@ -88,9 +101,11 @@ class GrabadoraDePasada:
             if not self._abierta:
                 return
             self._bloques.append(enteros)
+            self._marcas.append(None if compas is None else (int(vuelta), int(compas)))
             self._muestras += enteros.size
             while self._bloques and self._muestras - self._bloques[0].size >= self._maximo_muestras:
                 self._muestras -= self._bloques.popleft().size
+                self._marcas.popleft()
                 self._recortada = True
 
     @property
@@ -107,7 +122,53 @@ class GrabadoraDePasada:
                 # Si se tiro el principio: lo que se oye son los ultimos minutos.
                 "recortada": self._recortada,
                 "maximo_s": self.maximo_s,
+                # Los compases de los que hay audio, para ofrecer oirlos sueltos.
+                "compases": sorted({marca[1] for marca in self._marcas if marca is not None}),
             }
+
+    def tramo_del_compas(
+        self, compas: int, antes_s: float = 0.0, despues_s: float = 0.0
+    ) -> np.ndarray:
+        """El audio de la ULTIMA vez que se toco ese compas, con algo de margen.
+
+        La ultima y no todas: en un bucle el compas se toca muchas veces, y la
+        que interesa oir es la que se acaba de tocar. Dos vueltas seguidas del
+        mismo compas -un bucle de un solo compas- no se juntan, porque la marca
+        lleva la vuelta.
+
+        `antes_s` y `despues_s` anaden audio de alrededor, sea de lo que sea: un
+        compas se oye mejor entrando desde el anterior que arrancando en seco.
+        Los margenes se cuentan en bloques enteros, asi que pueden pasarse en
+        unos milisegundos.
+
+        Devuelve un array vacio si de ese compas no hay nada grabado.
+
+        La frontera del compas tiene la precision de un bloque (unos 21 ms) mas
+        lo que tarde el audio en llegar del cable al analisis: sirve para oir el
+        compas, no para medirlo. Medir es cosa del informe.
+        """
+        with self._candado:
+            bloques = list(self._bloques)
+            marcas = list(self._marcas)
+        ultimo = next(
+            (i for i in range(len(marcas) - 1, -1, -1) if marcas[i] and marcas[i][1] == compas),
+            None,
+        )
+        if ultimo is None:
+            return np.zeros(0, dtype=np.int16)
+        primero = ultimo
+        while primero > 0 and marcas[primero - 1] == marcas[ultimo]:
+            primero -= 1
+
+        falta = int(antes_s * self.frecuencia_muestreo)
+        while primero > 0 and falta > 0:
+            primero -= 1
+            falta -= bloques[primero].size
+        falta = int(despues_s * self.frecuencia_muestreo)
+        while ultimo < len(bloques) - 1 and falta > 0:
+            ultimo += 1
+            falta -= bloques[ultimo].size
+        return np.concatenate(bloques[primero : ultimo + 1])
 
     def muestras(self) -> np.ndarray:
         """Todo lo grabado, en int16 y en orden (vacio si no hay nada)."""
@@ -117,9 +178,17 @@ class GrabadoraDePasada:
             return np.zeros(0, dtype=np.int16)
         return np.concatenate(bloques)
 
+    def wav_del_compas(
+        self, compas: int, antes_s: float = 0.0, despues_s: float = 0.0
+    ) -> bytes | None:
+        """`tramo_del_compas` como WAV, o None si de ese compas no hay nada."""
+        return self._a_wav(self.tramo_del_compas(compas, antes_s, despues_s))
+
     def wav(self) -> bytes | None:
         """Lo grabado como un archivo WAV mono de 16 bits, o None si no hay nada."""
-        muestras = self.muestras()
+        return self._a_wav(self.muestras())
+
+    def _a_wav(self, muestras: np.ndarray) -> bytes | None:
         if muestras.size == 0:
             return None
         archivo = io.BytesIO()

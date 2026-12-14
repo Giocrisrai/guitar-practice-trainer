@@ -127,6 +127,13 @@ ARRANQUE_NINGUNO = 0
 # nota que nadie apaga, sin llegar a grabar al usuario soltando la guitarra".
 COLA_DE_GRABACION_S = 2.0
 
+# Cuanto audio de alrededor acompaña a un compas cuando se pide oirlo suelto. Un
+# segundo de entrada, porque un compas que arranca en seco no se reconoce -y
+# porque casi siempre el fallo de un compas empieza en como se llega a el-; medio
+# de salida, para no cortar la ultima nota. Ninguno de los dos esta medido.
+ENTRADA_AL_COMPAS_S = 1.0
+SALIDA_DEL_COMPAS_S = 0.5
+
 
 def se_esperan_notas(
     estado: EstadoEstudio | None, sin_senal: bool, hubo_senal_en_la_pasada: bool
@@ -915,7 +922,7 @@ class SesionCarril:
                 self._hubo_senal = True
             self._instante = conductor.instante
         estado = conductor.observar(resultado, instante_analisis)
-        self._grabar(ahora, estado)
+        self._grabar(ahora, estado, ausente)
         # El cabezal del fondo se refresca tambien aqui, y no solo en la
         # instantanea: el audio llega cada 21 ms y la instantanea cada 33, asi
         # que sin esto el fondo iria a tirones de un tercio de bloque. No se
@@ -930,7 +937,7 @@ class SesionCarril:
             if self._conductor is conductor:
                 self._cabezal_pulsos = cabezal_del_fondo(estado)
 
-    def _grabar(self, ahora: float, estado: EstadoEstudio | None) -> None:
+    def _grabar(self, ahora: float, estado: EstadoEstudio | None, ausente: bool = False) -> None:
         """Pasa a la grabadora el audio que ha llegado desde el cuadro anterior.
 
         Corre en el hilo de analisis, y por eso no hace nada lento: copia las
@@ -955,16 +962,41 @@ class SesionCarril:
             self._fin_de_grabacion = ahora + COLA_DE_GRABACION_S
         elif ahora >= self._fin_de_grabacion:
             return
-        if muestras is not None:
+        if muestras is None:
+            return
+        # Cada bloque se anota con el compas que estaba sonando, para poder oir
+        # despues un compas suelto. Solo cuando la pieza corre de verdad: en la
+        # cuenta atras, en pausa, sin señal o ya terminada el reloj esta parado
+        # en un compas que nadie esta tocando, y marcarlo alargaria ese compas
+        # con silencio.
+        corriendo = (
+            estado is not None
+            and not terminada
+            and not ausente
+            and not estado.en_pausa
+            and estado.cuenta_atras_restante_s <= 0
+        )
+        if corriendo:
+            self._grabadora.anotar(
+                muestras, compas=estado.compas_en_curso, vuelta=estado.repeticion
+            )
+        else:
             self._grabadora.anotar(muestras)
 
-    def grabacion_wav(self) -> bytes | None:
+    def grabacion_wav(self, compas: int | None = None) -> bytes | None:
         """Lo grabado de la ultima pasada, como WAV. None si no hay nada.
+
+        Con `compas`, solo la ultima vez que se toco ese compas, con un poco de
+        entrada y de salida; None si ese compas no esta en la grabacion.
 
         No pide que haya pieza en marcha: lo normal es querer oirla justo
         despues de parar.
         """
-        return self._grabadora.wav()
+        if compas is None:
+            return self._grabadora.wav()
+        return self._grabadora.wav_del_compas(
+            compas, antes_s=ENTRADA_AL_COMPAS_S, despues_s=SALIDA_DEL_COMPAS_S
+        )
 
     def _mirar(self, ahora: float, ausente: bool) -> EstadoEstudio | None:
         """Le pasa al conductor el tiempo y la señal, y adopta lo que decida.

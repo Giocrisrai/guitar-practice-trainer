@@ -774,6 +774,11 @@ export function Carril({ peticion = null }: PropiedadesCarril) {
   const setInforme = (datos: InformeConHistorial | null) =>
     setPedido(datos === null || estado === null ? null : { arranque: estado.arranque, datos });
 
+  // El compás que se está oyendo suelto, con el arranque de la pasada en que se
+  // pidió: igual que el informe, solo vale mientras esa pasada siga en pantalla.
+  const [oido, setOido] = useState<{ arranque: number; compas: number } | null>(null);
+  const compasOido = oido !== null && oido.arranque === estado?.arranque ? oido.compas : null;
+
   const lienzoRef = useRef<HTMLCanvasElement | null>(null);
   /** El último estado, para que el bucle de dibujo lo lea sin reiniciarse en
    * cada paquete: treinta reinicios por segundo del bucle de animación. */
@@ -1182,12 +1187,21 @@ export function Carril({ peticion = null }: PropiedadesCarril) {
         <>
           {/* Oír antes que leer: la tabla dice dónde fue mal, y esto cómo sonó. */}
           {informe.grabacion && estado && (
-            <GrabacionPasada grabacion={informe.grabacion} arranque={estado.arranque} />
+            <GrabacionPasada
+              grabacion={informe.grabacion}
+              arranque={estado.arranque}
+              compas={compasOido}
+              alVolver={() => setOido(null)}
+            />
           )}
           <InformePasada
             informe={informe.informe}
             historial={informe.historial}
             alMachacar={(compas) => void machacarDesdeElInforme(compas)}
+            compasesConAudio={informe.grabacion?.compases ?? []}
+            alOir={(compas) =>
+              estado && setOido({ arranque: estado.arranque, compas })
+            }
           />
           <button type="button" onClick={() => void pedirInforme()}>
             Actualizar el informe

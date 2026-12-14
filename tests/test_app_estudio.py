@@ -1752,7 +1752,7 @@ def test_sin_ninguna_pasada_grabada_el_audio_es_un_404_que_lo_explica(cliente):
 def test_el_informe_trae_el_resumen_de_la_grabacion(cliente):
     iniciar(cliente)
     grabacion = cliente.get("/api/piezas/informe").json()["grabacion"]
-    assert set(grabacion) == {"disponible", "duracion_s", "recortada", "maximo_s"}
+    assert set(grabacion) == {"disponible", "duracion_s", "recortada", "maximo_s", "compases"}
 
 
 def test_el_audio_de_la_pasada_se_sirve_como_wav_y_sin_cache(cliente):
@@ -1777,3 +1777,24 @@ def test_el_audio_de_la_pasada_se_sirve_como_wav_y_sin_cache(cliente):
     frecuencia, muestras = wavfile.read(io.BytesIO(respuesta.content))
     assert frecuencia == 48000
     assert muestras.size == 4800
+
+
+def test_un_compas_suelto_por_http(cliente):
+    """`?compas=N` sirve ese compas; uno que no esta es un 404 que lo nombra."""
+    import numpy as np
+
+    grabadora = cliente.app.state.carril._grabadora
+    grabadora.empezar()
+    grabadora.anotar(np.full(4800, 0.1, dtype=np.float32), compas=3)
+    grabadora.anotar(np.full(4800, 0.2, dtype=np.float32), compas=4)
+
+    respuesta = cliente.get("/api/piezas/grabacion", params={"compas": 4})
+    assert respuesta.status_code == 200
+    assert respuesta.headers["content-type"] == "audio/wav"
+
+    falta = cliente.get("/api/piezas/grabacion", params={"compas": 19})
+    assert falta.status_code == 404
+    assert "19" in falta.json()["detail"]
+
+    # Un compas que no es un numero es una peticion mal hecha, no un 500.
+    assert cliente.get("/api/piezas/grabacion", params={"compas": "x"}).status_code == 422

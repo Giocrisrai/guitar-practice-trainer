@@ -1911,7 +1911,9 @@ describe("Carril: el informe en pantalla", () => {
   it("con grabación, el informe trae el reproductor de la pasada encima de la tabla", async () => {
     const conAudio = {
       ...INFORME,
-      grabacion: { disponible: true, duracion_s: 12.5, recortada: false, maximo_s: 300 },
+      grabacion: {
+        disponible: true, duracion_s: 12.5, recortada: false, maximo_s: 300, compases: [19],
+      },
     };
     vi.stubGlobal("fetch", fetchCon({ "/api/piezas/informe": conAudio }));
     render(<Carril peticion={{ cancion: "x.gp5", pista: 1, perfil: null }} />);
@@ -1924,6 +1926,30 @@ describe("Carril: el informe en pantalla", () => {
     expect(audio!.getAttribute("src")).toMatch(/^\/api\/piezas\/grabacion\?v=\d+-12\.5$/);
     const tabla = document.querySelector(".informe-pasada")!;
     expect(audio!.compareDocumentPosition(tabla) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("oír un compás desde su fila lo pone en el reproductor, y se puede volver", async () => {
+    const conAudio = {
+      ...INFORME,
+      grabacion: {
+        disponible: true, duracion_s: 12.5, recortada: false, maximo_s: 300, compases: [19],
+      },
+    };
+    vi.stubGlobal("fetch", fetchCon({ "/api/piezas/informe": conAudio }));
+    render(<Carril peticion={{ cancion: "x.gp5", pista: 1, perfil: null }} />);
+    await screen.findByTestId("lienzo-carril");
+    await act(async () => {
+      screen.getByRole("button", { name: /ver el informe/i }).click();
+    });
+    const direccion = () => document.querySelector(".grabacion-pasada audio")!.getAttribute("src");
+    expect(direccion()).not.toContain("compas=");
+
+    fireEvent.click(screen.getByRole("button", { name: "Oír el compás 19" }));
+    expect(direccion()).toMatch(/&compas=19$/);
+    expect(screen.getByRole("heading", { name: "Cómo sonó el compás 19" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Oír la pasada entera" }));
+    expect(direccion()).not.toContain("compas=");
   });
 
   it("sin grabación en el informe no hay reproductor, y el informe sale igual", async () => {

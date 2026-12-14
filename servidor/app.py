@@ -1091,7 +1091,7 @@ def crear_app(
             raise HTTPException(status_code=400, detail=str(error))
 
     @app.get("/api/piezas/grabacion")
-    def leer_grabacion_pieza() -> Response:
+    def leer_grabacion_pieza(compas: int | None = None) -> Response:
         """El audio de la última pasada del carril, tal como entró por el cable.
 
         Sale de memoria: no hay archivo en disco, y lo que se sirve es lo último
@@ -1099,10 +1099,18 @@ def crear_app(
         empezada, es la nueva. `no-store` porque la dirección es siempre la misma
         y el contenido no: un navegador que la guardara haría oír la pasada de
         antes.
+
+        Con `?compas=19` sirve solo la última vez que se tocó ese compás, con un
+        segundo de entrada y medio de salida.
         """
-        audio = app.state.carril.grabacion_wav()
+        audio = app.state.carril.grabacion_wav(compas)
         if audio is None:
-            raise HTTPException(status_code=404, detail="Todavía no hay ninguna pasada grabada")
+            detalle = (
+                "Todavía no hay ninguna pasada grabada"
+                if compas is None
+                else f"El compás {compas} no está en la grabación"
+            )
+            raise HTTPException(status_code=404, detail=detalle)
         return Response(
             content=audio, media_type="audio/wav", headers={"Cache-Control": "no-store"}
         )

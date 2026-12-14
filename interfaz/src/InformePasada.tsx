@@ -6,13 +6,26 @@ interface PropiedadesInforme {
   historial: Historial;
   /** Arma un bucle en ese compás y lo arranca. Lo resuelve quien sabe del plan. */
   alMachacar: (compas: number) => void;
+  /** Los compases de los que hay audio grabado. Sin ninguno no hay columna. */
+  compasesConAudio?: number[];
+  /** Pide oír ese compás suelto. Lo resuelve quien tiene el reproductor. */
+  alOir?: (compas: number) => void;
 }
 
 /**
  * El informe de la pasada: compás a compás, con el desfase en palabras, los
  * avisos de lo que no se puede medir bien, y un botón para machacar los peores.
  */
-export function InformePasada({ informe, historial, alMachacar }: PropiedadesInforme) {
+export function InformePasada({
+  informe,
+  historial,
+  alMachacar,
+  compasesConAudio = [],
+  alOir,
+}: PropiedadesInforme) {
+  // La columna de oír solo existe si hay algo que oír: una columna de celdas
+  // vacías en una pasada sin grabación sería ruido.
+  const sePuedeOir = alOir !== undefined && compasesConAudio.length > 0;
   const hayAcordes = informe.compases.some((compas) => compas.tiene_acordes);
   const resumen = limpiasDelInforme(informe.compases, informe.repeticiones);
 
@@ -53,6 +66,7 @@ export function InformePasada({ informe, historial, alMachacar }: PropiedadesInf
             <th scope="col">A tiempo</th>
             <th scope="col">Notas limpias</th>
             <th scope="col">Desfase medio</th>
+            {sePuedeOir && <th scope="col">Oír</th>}
           </tr>
         </thead>
         <tbody>
@@ -82,6 +96,19 @@ export function InformePasada({ informe, historial, alMachacar }: PropiedadesInf
                   : `${compas.limpias} de ${compas.notas_medibles * informe.repeticiones}`}
               </td>
               <td className="celda-desfase">{textoDelDesfase(compas.desfase_medio_s)}</td>
+              {sePuedeOir && (
+                <td className="celda-oir">
+                  {compasesConAudio.includes(compas.numero) && (
+                    <button
+                      type="button"
+                      aria-label={`Oír el compás ${compas.numero}`}
+                      onClick={() => alOir(compas.numero)}
+                    >
+                      Oír
+                    </button>
+                  )}
+                </td>
+              )}
             </tr>
           ))}
         </tbody>

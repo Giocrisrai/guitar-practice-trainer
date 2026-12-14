@@ -246,4 +246,42 @@ describe("el informe de la pasada", () => {
     expect(document.body.textContent).toContain("3 pasadas en esta pieza");
     expect(screen.queryAllByRole("button").length).toBe(0);
   });
+
+  describe("oír un compás", () => {
+    const INFORME = {
+      compases: [compas(18), compas(19), compas(20)],
+      ritmo_aproximado: false, compas_variable: false, factor_tempo: 1, repeticiones: 1,
+    };
+    const HISTORIAL = { pasadas: 1, peores_compases: [] };
+
+    it("sin audio grabado no hay columna de oír", () => {
+      render(<InformePasada informe={INFORME} historial={HISTORIAL} alMachacar={vi.fn()} alOir={vi.fn()} />);
+      expect(screen.queryByRole("columnheader", { name: "Oír" })).toBeNull();
+      expect(document.querySelector(".celda-oir")).toBeNull();
+    });
+
+    it("cada compás con audio tiene su botón, y pide el suyo", () => {
+      const alOir = vi.fn();
+      render(
+        <InformePasada
+          informe={INFORME} historial={HISTORIAL} alMachacar={vi.fn()}
+          compasesConAudio={[18, 19]} alOir={alOir}
+        />,
+      );
+      expect(screen.getByRole("columnheader", { name: "Oír" })).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Oír el compás 19" }));
+      expect(alOir).toHaveBeenCalledWith(19);
+    });
+
+    it("un compás sin audio no ofrece oírlo, pero conserva su celda", () => {
+      render(
+        <InformePasada
+          informe={INFORME} historial={HISTORIAL} alMachacar={vi.fn()}
+          compasesConAudio={[18, 19]} alOir={vi.fn()}
+        />,
+      );
+      expect(screen.queryByRole("button", { name: "Oír el compás 20" })).toBeNull();
+      expect(fila(20).querySelector(".celda-oir")).not.toBeNull();
+    });
+  });
 });

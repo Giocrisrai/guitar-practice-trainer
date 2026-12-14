@@ -22,6 +22,7 @@ def test_recien_creada_no_tiene_nada_que_oir():
         "duracion_s": 0.0,
         "recortada": False,
         "maximo_s": MAXIMO_GRABADO_S,
+        "compases": [],
     }
 
 
@@ -120,3 +121,102 @@ def test_parametros_imposibles_se_rechazan():
         GrabadoraDePasada(frecuencia_muestreo=0)
     with pytest.raises(ValueError):
         GrabadoraDePasada(maximo_s=0)
+
+
+# --- Etapa 4d: oir un compas suelto -------------------------------------------
+
+BLOQUE = 1000  # muestras por bloque en estas pruebas
+
+
+def grabar_marcado(grabadora: GrabadoraDePasada, marcas) -> None:
+    """Un bloque por marca; cada bloque lleva su numero de orden como valor.
+
+    `marcas` son compases (o None), o pares (vuelta, compas).
+    """
+    grabadora.empezar()
+    for orden, marca in enumerate(marcas):
+        bloque = np.full(BLOQUE, orden / 1000.0, dtype=np.float32)
+        if marca is None:
+            grabadora.anotar(bloque)
+        elif isinstance(marca, tuple):
+            grabadora.anotar(bloque, compas=marca[1], vuelta=marca[0])
+        else:
+            grabadora.anotar(bloque, compas=marca)
+
+
+def ordenes(muestras: np.ndarray) -> list[int]:
+    """Que bloques hay en un tramo, por su numero de orden."""
+    return [round(valor / 32.767) for valor in muestras[::BLOQUE].tolist()]
+
+
+def test_un_compas_suelto_es_solo_lo_que_se_grabo_con_esa_marca():
+    grabadora = GrabadoraDePasada(frecuencia_muestreo=BLOQUE)
+    grabar_marcado(grabadora, [None, 1, 1, 2, 2, 2, 3, None])
+    assert ordenes(grabadora.tramo_del_compas(2)) == [3, 4, 5]
+    assert ordenes(grabadora.tramo_del_compas(1)) == [1, 2]
+    assert grabadora.resumen()["compases"] == [1, 2, 3]
+
+
+def test_lo_que_no_es_de_ningun_compas_se_graba_pero_no_se_ofrece():
+    """La cuenta atras y las pausas estan en la pasada entera y en ningun compas."""
+    grabadora = GrabadoraDePasada(frecuencia_muestreo=BLOQUE)
+    grabar_marcado(grabadora, [None, None, 1, None])
+    assert grabadora.muestras().size == 4 * BLOQUE
+    assert grabadora.resumen()["compases"] == [1]
+
+
+def test_de_un_compas_que_no_se_toco_no_hay_nada():
+    grabadora = GrabadoraDePasada(frecuencia_muestreo=BLOQUE)
+    grabar_marcado(grabadora, [1, 2])
+    assert grabadora.tramo_del_compas(7).size == 0
+    assert grabadora.wav_del_compas(7) is None
+
+
+def test_en_un_bucle_se_oye_la_ultima_vez_que_se_toco_el_compas():
+    grabadora = GrabadoraDePasada(frecuencia_muestreo=BLOQUE)
+    grabar_marcado(grabadora, [(1, 5), (1, 6), (2, 5), (2, 6), (3, 5)])
+    assert ordenes(grabadora.tramo_del_compas(6)) == [3]
+    assert ordenes(grabadora.tramo_del_compas(5)) == [4]
+
+
+def test_un_bucle_de_un_solo_compas_no_junta_todas_las_vueltas():
+    """Sin la vuelta en la marca, tres vueltas seguidas del 5 serian un tramo."""
+    grabadora = GrabadoraDePasada(frecuencia_muestreo=BLOQUE)
+    grabar_marcado(grabadora, [(1, 5), (1, 5), (2, 5), (2, 5), (3, 5), (3, 5)])
+    assert ordenes(grabadora.tramo_del_compas(5)) == [4, 5]
+
+
+def test_los_margenes_traen_lo_de_alrededor_sea_de_lo_que_sea():
+    grabadora = GrabadoraDePasada(frecuencia_muestreo=BLOQUE)  # un bloque = 1 s
+    grabar_marcado(grabadora, [None, 1, 1, 2, 3, 3, None])
+    assert ordenes(grabadora.tramo_del_compas(2, antes_s=2.0, despues_s=1.0)) == [1, 2, 3, 4]
+
+
+def test_los_margenes_no_se_salen_de_lo_grabado():
+    grabadora = GrabadoraDePasada(frecuencia_muestreo=BLOQUE)
+    grabar_marcado(grabadora, [1, 2])
+    assert ordenes(grabadora.tramo_del_compas(1, antes_s=5.0, despues_s=5.0)) == [0, 1]
+
+
+def test_el_compas_suelto_sale_como_wav():
+    grabadora = GrabadoraDePasada(frecuencia_muestreo=BLOQUE)
+    grabar_marcado(grabadora, [1, 2, 2])
+    frecuencia, muestras = wavfile.read(io.BytesIO(grabadora.wav_del_compas(2)))
+    assert frecuencia == BLOQUE
+    assert muestras.size == 2 * BLOQUE
+
+
+def test_al_recortar_por_el_maximo_las_marcas_se_van_con_su_audio():
+    grabadora = GrabadoraDePasada(frecuencia_muestreo=BLOQUE, maximo_s=3.0)
+    grabar_marcado(grabadora, [1, 2, 3, 4, 5, 6])
+    compases = grabadora.resumen()["compases"]
+    assert 1 not in compases and 6 in compases
+    assert grabadora.tramo_del_compas(1).size == 0
+    assert ordenes(grabadora.tramo_del_compas(6)) == [5]
+
+
+def test_empezar_olvida_tambien_las_marcas():
+    grabadora = GrabadoraDePasada(frecuencia_muestreo=BLOQUE)
+    grabar_marcado(grabadora, [1, 2])
+    grabadora.empezar()
+    assert grabadora.resumen()["compases"] == []

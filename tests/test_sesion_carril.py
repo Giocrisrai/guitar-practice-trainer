@@ -1594,3 +1594,87 @@ def test_sin_captura_que_leer_el_carril_funciona_y_no_graba():
     assert sesion_carril.informe()["grabacion"]["disponible"] is False
     assert sesion_carril.grabacion_wav() is None
     sesion_carril.detener()
+
+
+# --- Etapa 4d: oir un compas suelto -------------------------------------------
+
+
+def tocar_dos_compases(reloj):
+    """Una pasada entera de dos compases de 4/4 a 120 (dos segundos cada uno),
+    con su cuenta atras, hasta que se acaba y pasa la cola.
+    """
+    from servidor.piezas import COLA_DE_GRABACION_S
+
+    sesion_carril, sesion = carril_con_cable(reloj)
+    sesion_carril.iniciar(pieza_de([40, 45, 50, 55, 40, 45, 50, 55], tempo=120))
+    transcurrido = 0.0
+    while not sesion_carril.estado()["completado"]:
+        sonar(sesion, reloj, 0.1)
+        transcurrido += 0.1
+        assert transcurrido < 30, "la pieza de dos compases no termino nunca"
+    sonar(sesion, reloj, COLA_DE_GRABACION_S + 1.0)
+    return sesion_carril, sesion
+
+
+def segundos_de(wav: bytes) -> float:
+    import io
+
+    from scipy.io import wavfile
+
+    frecuencia, muestras = wavfile.read(io.BytesIO(wav))
+    return muestras.size / frecuencia
+
+
+def test_la_pasada_ofrece_los_compases_que_se_tocaron():
+    reloj = RelojFalso()
+    sesion_carril, _ = tocar_dos_compases(reloj)
+    assert sesion_carril.informe()["grabacion"]["compases"] == [1, 2]
+    sesion_carril.detener()
+
+
+def test_la_cuenta_atras_no_es_de_ningun_compas():
+    """El compas 1 dura sus dos segundos, no los cuatro que saldrian si la
+    cuenta atras -con el reloj parado en el 1- se le sumara.
+    """
+    reloj = RelojFalso()
+    sesion_carril, _ = tocar_dos_compases(reloj)
+    solo = sesion_carril._grabadora.tramo_del_compas(1)
+    assert solo.size / FS_GRABACION == pytest.approx(2.0, abs=0.1)
+    # Y la pasada entera si la tiene: cuenta atras, dos compases y la cola.
+    assert sesion_carril.informe()["grabacion"]["duracion_s"] > 6.0
+    sesion_carril.detener()
+
+
+def test_un_compas_suelto_viene_con_su_entrada_y_su_salida():
+    from servidor.piezas import ENTRADA_AL_COMPAS_S, SALIDA_DEL_COMPAS_S
+
+    reloj = RelojFalso()
+    sesion_carril, _ = tocar_dos_compases(reloj)
+    esperado = 2.0 + ENTRADA_AL_COMPAS_S + SALIDA_DEL_COMPAS_S
+    assert segundos_de(sesion_carril.grabacion_wav(compas=1)) == pytest.approx(esperado, abs=0.15)
+    assert segundos_de(sesion_carril.grabacion_wav(compas=2)) == pytest.approx(esperado, abs=0.15)
+    sesion_carril.detener()
+
+
+def test_un_compas_que_no_esta_en_la_grabacion_no_devuelve_audio():
+    reloj = RelojFalso()
+    sesion_carril, _ = tocar_dos_compases(reloj)
+    assert sesion_carril.grabacion_wav(compas=9) is None
+    sesion_carril.detener()
+    # Parado, los compases grabados se siguen pudiendo oir.
+    assert sesion_carril.grabacion_wav(compas=2) is not None
+
+
+def test_sin_senal_el_compas_no_se_alarga_con_el_silencio():
+    """Con el cable mudo el reloj se para en un compas: ese audio no es suyo."""
+    reloj = RelojFalso()
+    sesion_carril, sesion = carril_con_cable(reloj)
+    sesion_carril.iniciar(pieza_de([40, 45, 50, 55, 40, 45, 50, 55], tempo=120))
+    sonar(sesion, reloj, 3.0)  # cuenta atras (2 s) y medio compas 1
+    antes = sesion_carril._grabadora.tramo_del_compas(1).size
+    assert antes > 0
+
+    sesion.senal_ausente = True
+    sonar(sesion, reloj, 4.0)
+    assert sesion_carril._grabadora.tramo_del_compas(1).size == antes
+    sesion_carril.detener()
