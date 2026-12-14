@@ -94,6 +94,10 @@ class SesionAudioFalsa:
     def registrar_observador(self, observador):
         self.observadores.append(observador)
 
+    def leer_desde(self, total_previo):
+        # Sin captura que leer seguido: el carril no graba nada (etapa 4c).
+        return None, None
+
     def quitar_observador(self, observador):
         if observador in self.observadores:
             self.observadores.remove(observador)
@@ -958,6 +962,10 @@ def test_una_sesion_de_audio_que_no_lo_dice_no_es_el_cable():
 
         def registrar_observador(self, observador):
             self.observadores.append(observador)
+
+        def leer_desde(self, total_previo):
+            # Sin captura que leer seguido: el carril no graba nada (etapa 4c).
+            return None, None
 
         def quitar_observador(self, observador):
             if observador in self.observadores:

@@ -44,6 +44,7 @@ import numpy as np
 
 from nucleo.acompanamiento import PiezaRenderizada, renderizar
 from nucleo.afinaciones import PERFILES
+from nucleo.grabacion import GrabadoraDePasada
 from nucleo.analisis.acordes import DetectorAcordes
 from nucleo.acompanante import Acompanante, BloqueadoAhora
 from nucleo.piezas.compases import compases_de_la_seccion, pulsos_por_compas
@@ -120,6 +121,11 @@ _ESTUDIO_APAGADO = EstadoEstudio(
 # en 1, asi que el cero no es el de ninguna pieza y nadie puede confundirlo con
 # una: es justo lo que se quiere, porque este estado no describe ninguna.
 ARRANQUE_NINGUNO = 0
+
+# Cuanto se sigue grabando despues de que la pasada termine: la ultima nota no
+# se calla con el ultimo pulso. No esta medido; es "lo que tarda en apagarse una
+# nota que nadie apaga, sin llegar a grabar al usuario soltando la guitarra".
+COLA_DE_GRABACION_S = 2.0
 
 
 def se_esperan_notas(
@@ -522,6 +528,17 @@ class SesionCarril:
         # es un hecho DE LA PASADA: lo que dice es si acusar al cable del silencio
         # de ahora mismo sigue siendo creible. Ver `se_esperan_notas`.
         self._hubo_senal = False
+        # Lo que entra por el cable durante la pasada, EN MEMORIA y nada mas, para
+        # poder oirla al terminar (ver `nucleo/grabacion.py`). Se vacia en cada
+        # `iniciar` y no se suelta en `detener`: parar el carril no es motivo
+        # para quedarse sin oir lo que se acaba de tocar.
+        self._grabadora = GrabadoraDePasada()
+        # Hasta que muestra de la captura se ha grabado ya. Lo mueve solo el hilo
+        # de analisis; `iniciar` lo pone antes de registrar el observador.
+        self._total_grabado: int | None = None
+        # Cuando deja de grabarse una pasada que ya termino. None mientras no ha
+        # terminado.
+        self._fin_de_grabacion: float | None = None
 
     @property
     def activa(self) -> bool:
@@ -627,6 +644,14 @@ class SesionCarril:
             # si se registrara antes, el primer cuadro podria entrar con
             # `_estudio` a None y el audio de ese instante se perderia sin que
             # nada lo dijera.
+            #
+            # La grabacion empieza aqui tambien: se marca desde que muestra se
+            # cuenta ANTES de que llegue el primer cuadro, para que el primer
+            # bloque grabado sea de esta pasada y no el segundo de audio que el
+            # buffer tenia de antes.
+            self._grabadora.empezar()
+            _, self._total_grabado = self._sesion_audio.leer_desde(None)
+            self._fin_de_grabacion = None
             self._sesion_audio.registrar_observador(self._observar)
         return {
             "pieza": pieza.a_dict(),
@@ -650,6 +675,9 @@ class SesionCarril:
         """
         with self._candado_arranque:
             self._sesion_audio.quitar_observador(self._observar)
+            # Se cierra y NO se vacia: lo grabado se sigue pudiendo oir hasta que
+            # empiece la pasada siguiente.
+            self._grabadora.cerrar()
             with self._candado:
                 self._parar_click()
                 # **El fondo se suelta con la pieza**, y de ahi el orden que
@@ -887,6 +915,7 @@ class SesionCarril:
                 self._hubo_senal = True
             self._instante = conductor.instante
         estado = conductor.observar(resultado, instante_analisis)
+        self._grabar(ahora, estado)
         # El cabezal del fondo se refresca tambien aqui, y no solo en la
         # instantanea: el audio llega cada 21 ms y la instantanea cada 33, asi
         # que sin esto el fondo iria a tirones de un tercio de bloque. No se
@@ -900,6 +929,42 @@ class SesionCarril:
             # cabezal vivo apuntando a una pieza que ya no esta.
             if self._conductor is conductor:
                 self._cabezal_pulsos = cabezal_del_fondo(estado)
+
+    def _grabar(self, ahora: float, estado: EstadoEstudio | None) -> None:
+        """Pasa a la grabadora el audio que ha llegado desde el cuadro anterior.
+
+        Corre en el hilo de analisis, y por eso no hace nada lento: copia las
+        muestras nuevas del buffer -unas mil por cuadro- y las deja en una cola
+        en memoria. No se escribe nada en disco, ni aqui ni en ningun sitio.
+
+        Se graba el reloj de pared, no el de la pieza: la cuenta atras, las
+        pausas y las vueltas del bucle estan dentro, tal como sonaron.
+
+        Con la pasada terminada se graba `COLA_DE_GRABACION_S` mas -la ultima
+        nota sigue sonando despues del ultimo pulso- y luego se deja de anadir,
+        para que quien se quede mirando el informe no llene la grabacion de
+        silencio hasta echar el principio. El audio se sigue LEYENDO aunque no se
+        anote: asi, si la pasada se reanuda (un bucle desde el informe), lo
+        siguiente que se graba es lo de entonces y no el silencio de en medio.
+        """
+        muestras, self._total_grabado = self._sesion_audio.leer_desde(self._total_grabado)
+        terminada = estado is not None and (estado.tramo_terminado or estado.carril.completado)
+        if not terminada:
+            self._fin_de_grabacion = None
+        elif self._fin_de_grabacion is None:
+            self._fin_de_grabacion = ahora + COLA_DE_GRABACION_S
+        elif ahora >= self._fin_de_grabacion:
+            return
+        if muestras is not None:
+            self._grabadora.anotar(muestras)
+
+    def grabacion_wav(self) -> bytes | None:
+        """Lo grabado de la ultima pasada, como WAV. None si no hay nada.
+
+        No pide que haya pieza en marcha: lo normal es querer oirla justo
+        despues de parar.
+        """
+        return self._grabadora.wav()
 
     def _mirar(self, ahora: float, ausente: bool) -> EstadoEstudio | None:
         """Le pasa al conductor el tiempo y la señal, y adopta lo que decida.
@@ -1682,6 +1747,9 @@ class SesionCarril:
             return {
                 "informe": estudio.informe.a_dict(),
                 "historial": self._historial.a_dict(),
+                # Si hay audio de esta pasada para oir, y cuanto. El audio mismo
+                # se pide aparte (`grabacion_wav`): son megas, no un campo.
+                "grabacion": self._grabadora.resumen(),
             }
 
     def _secciones_en_compases(self, pieza: Pieza) -> list[dict]:

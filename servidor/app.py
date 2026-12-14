@@ -19,7 +19,7 @@ from fastapi import (
     WebSocket,
     WebSocketDisconnect,
 )
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from nucleo.afinaciones import PERFILES, PERFILES_DE_FABRICA
@@ -1089,6 +1089,23 @@ def crear_app(
             return app.state.carril.informe()
         except ValueError as error:
             raise HTTPException(status_code=400, detail=str(error))
+
+    @app.get("/api/piezas/grabacion")
+    def leer_grabacion_pieza() -> Response:
+        """El audio de la última pasada del carril, tal como entró por el cable.
+
+        Sale de memoria: no hay archivo en disco, y lo que se sirve es lo último
+        que se tocó (como mucho los últimos cinco minutos). Con otra pasada
+        empezada, es la nueva. `no-store` porque la dirección es siempre la misma
+        y el contenido no: un navegador que la guardara haría oír la pasada de
+        antes.
+        """
+        audio = app.state.carril.grabacion_wav()
+        if audio is None:
+            raise HTTPException(status_code=404, detail="Todavía no hay ninguna pasada grabada")
+        return Response(
+            content=audio, media_type="audio/wav", headers={"Cache-Control": "no-store"}
+        )
 
     @app.get("/api/historial")
     def leer_historial() -> dict:

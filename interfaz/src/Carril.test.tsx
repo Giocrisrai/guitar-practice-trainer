@@ -1846,7 +1846,8 @@ describe("useCarril: machacar y el informe", () => {
     await act(async () => {
       leido = await result.current.leerInforme();
     });
-    expect(leido).toEqual(cuerpo);
+    // Un servidor que no manda `grabacion` es uno que no graba: llega como null.
+    expect(leido).toEqual({ ...cuerpo, grabacion: null });
 
     vi.stubGlobal("fetch", vi.fn(() => responder({ detail: "No hay pieza" }, false, 400)));
     await act(async () => {
@@ -1905,6 +1906,35 @@ describe("Carril: el informe en pantalla", () => {
     ]);
     // Machacado, el informe viejo se cierra.
     expect(document.querySelector(".informe-pasada")).toBeNull();
+  });
+
+  it("con grabación, el informe trae el reproductor de la pasada encima de la tabla", async () => {
+    const conAudio = {
+      ...INFORME,
+      grabacion: { disponible: true, duracion_s: 12.5, recortada: false, maximo_s: 300 },
+    };
+    vi.stubGlobal("fetch", fetchCon({ "/api/piezas/informe": conAudio }));
+    render(<Carril peticion={{ cancion: "x.gp5", pista: 1, perfil: null }} />);
+    await screen.findByTestId("lienzo-carril");
+    await act(async () => {
+      screen.getByRole("button", { name: /ver el informe/i }).click();
+    });
+    const audio = document.querySelector(".grabacion-pasada audio");
+    expect(audio).not.toBeNull();
+    expect(audio!.getAttribute("src")).toMatch(/^\/api\/piezas\/grabacion\?v=\d+-12\.5$/);
+    const tabla = document.querySelector(".informe-pasada")!;
+    expect(audio!.compareDocumentPosition(tabla) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("sin grabación en el informe no hay reproductor, y el informe sale igual", async () => {
+    vi.stubGlobal("fetch", fetchCon({ "/api/piezas/informe": INFORME }));
+    render(<Carril peticion={{ cancion: "x.gp5", pista: 1, perfil: null }} />);
+    await screen.findByTestId("lienzo-carril");
+    await act(async () => {
+      screen.getByRole("button", { name: /ver el informe/i }).click();
+    });
+    expect(document.querySelector(".informe-pasada")).not.toBeNull();
+    expect(document.querySelector(".grabacion-pasada")).toBeNull();
   });
 
   it("el informe de una pieza no sale encima de la siguiente", async () => {

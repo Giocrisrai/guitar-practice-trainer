@@ -15,6 +15,7 @@ Free, open-source guitar practice software for macOS: plug in a Rocksmith Real T
 - **Tuner and fretboard monitor** driven by real-time pitch detection.
 - **Exercises** (scales, arpeggios, intervals, sight-reading, chord changes) graded on note, intonation and timing.
 - **Ear training you answer on the guitar**: a note sounds, nothing is written, and you find it on the fretboard.
+- **Hear your take back**: each run on the lane is kept in memory (never on disk) so you can listen to it next to the report.
 - **Play-along lane** for Guitar Pro, MusicXML, MIDI and text-tab files, with bar loops, adjustable tempo and the piece playing in the background.
 - **"What to practice"**: after each run it proposes the bars that went worst.
 
@@ -50,7 +51,8 @@ correr sin tener la guitarra enchufada. Etapa 3e: **la pieza suena de fondo
 mientras la tocas**, sintetizada de la partitura —y antes de encenderla hay que
 leer lo del micrófono, que está al principio de esa sección. Etapa 4a: el
 historial y la pantalla **Qué practicar**. Etapa 4b: **ejercicios de oído**, en
-los que la nota suena y no se escribe.
+los que la nota suena y no se escribe. Etapa 4c: **oír la pasada** que acabas de
+tocar.
 
 ## Requisitos
 
@@ -1224,8 +1226,29 @@ diseño con sus nueve decisiones sin acordar en
 [`docs/superpowers/specs/2026-12-14-entrenamiento-de-oido-design.md`](docs/superpowers/specs/2026-12-14-entrenamiento-de-oido-design.md).
 También lo escribió Claude sin conversación previa.
 
-Las otras dos de la antigua etapa 4 —grabación de audio y efectos— siguen sin
-diseño.
+### Etapa 4c, oír la pasada
+
+Al abrir el informe de una pasada del carril hay un reproductor, **Cómo sonó**,
+con lo que entró por la entrada de audio mientras tocabas: la guitarra tal cual,
+sin el fondo ni el metrónomo. El informe dice dónde fue mal; esto deja oírlo.
+
+- **Está solo en memoria.** No se escribe ningún archivo, se borra al empezar la
+  pasada siguiente y desaparece al cerrar el programa.
+- **Como mucho cinco minutos.** De una sesión más larga —un bucle de media hora—
+  se conserva el final, y la pantalla lo avisa.
+- Es la sesión seguida, con la cuenta atrás y todas las vueltas: todavía no se
+  puede oír un compás suelto.
+- El audio es `GET /api/piezas/grabacion` (WAV mono de 16 bits; 404 si no hay
+  nada grabado).
+
+**Nadie lo ha oído todavía**: las pruebas comprueban, con el gemelo y por el
+camino de producción, que lo grabado coincide muestra a muestra con lo que entró;
+no que la guitarra en seco resulte útil de escuchar. El diseño y sus siete
+decisiones sin acordar están en
+[`docs/superpowers/specs/2026-12-14-oir-la-pasada-design.md`](docs/superpowers/specs/2026-12-14-oir-la-pasada-design.md).
+
+De la antigua etapa 4 quedan **guardar audio en disco** —que pide una decisión
+tuya de privacidad— y los efectos, los dos sin diseño.
 
 ## Licencia
 

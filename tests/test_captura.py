@@ -143,3 +143,122 @@ def test_un_fallo_al_abrir_se_guarda_en_lugar_de_reventar():
     captura.iniciar()
     assert captura.activa is False
     assert "Device unavailable" in captura.ultimo_error
+
+
+# --- Etapa 4c: leer el audio seguido, para grabarlo ---------------------------
+
+
+def test_leer_desde_encadena_los_bloques_sin_repetir_ni_saltar():
+    """Bloques de tamano desigual, lecturas a destiempo y varias vueltas al
+    buffer: lo leido, puesto en fila, es exactamente lo escrito.
+    """
+    # Capacidad de sobra para el retraso del lector (como mucho unas lecturas
+    # saltadas de 30 muestras) y corta para que el buffer de muchas vueltas.
+    buffer = BufferCircular(capacidad=1000)
+    generador = np.random.default_rng(7)
+    escrito: list[np.ndarray] = []
+    leido: list[np.ndarray] = []
+    visto = 0
+    siguiente = 0
+    for _ in range(400):
+        n = int(generador.integers(1, 30))
+        bloque = np.arange(siguiente, siguiente + n, dtype=np.float32)
+        siguiente += n
+        buffer.escribir(bloque)
+        escrito.append(bloque)
+        if generador.random() < 0.6:
+            trozo, visto = buffer.leer_desde(visto)
+            leido.append(trozo)
+    trozo, visto = buffer.leer_desde(visto)
+    leido.append(trozo)
+
+    assert visto == buffer.total_escrito
+    assert np.array_equal(np.concatenate(leido), np.concatenate(escrito))
+
+
+def test_leer_desde_sin_nada_nuevo_devuelve_vacio():
+    buffer = BufferCircular(capacidad=100)
+    buffer.escribir(np.arange(10, dtype=np.float32))
+    _, visto = buffer.leer_desde(0)
+    trozo, otra_vez = buffer.leer_desde(visto)
+    assert trozo.size == 0
+    assert otra_vez == visto == 10
+
+
+def test_leer_desde_tras_un_paron_devuelve_lo_que_queda_y_se_pone_al_dia():
+    """Si se escribio mas de lo que cabe, lo viejo ya no existe: se entrega lo
+    ultimo y el total queda al dia para la lectura siguiente.
+    """
+    buffer = BufferCircular(capacidad=100)
+    buffer.escribir(np.arange(250, dtype=np.float32))
+    trozo, visto = buffer.leer_desde(0)
+    assert visto == 250
+    assert np.array_equal(trozo, np.arange(150, 250, dtype=np.float32))
+
+
+def test_leer_desde_con_un_total_de_otro_buffer_no_inventa_audio():
+    """Al reabrir el dispositivo el contador vuelve a cero: el total viejo es
+    mayor que el nuevo, y la respuesta es nada y desde donde volver a contar.
+    """
+    buffer = BufferCircular(capacidad=100)
+    buffer.escribir(np.arange(10, dtype=np.float32))
+    trozo, visto = buffer.leer_desde(5000)
+    assert trozo.size == 0
+    assert visto == 10
+
+
+def test_leer_desde_no_se_descuadra_con_el_callback_escribiendo_a_la_vez():
+    """Un lector que encadena lecturas mientras otro hilo escribe no ve nunca un
+    trozo repetido ni un salto, con el buffer dando ocho vueltas.
+
+    LO QUE ESTA PRUEBA NO DEMUESTRA: que haga falta publicar (posicion, total) en
+    una sola tupla. Se comprobo por mutacion -leyendo los dos campos por
+    separado- y sigue pasando, incluso con el intervalo de cambio de hilo a un
+    microsegundo: CPython no cambia de hilo entre dos asignaciones seguidas, asi
+    que ahi el descuadre no llega a ocurrir. La tupla es la forma de no depender
+    de ese detalle del interprete, y eso no se puede probar desde aqui.
+    """
+    import threading
+
+    import time
+
+    buffer = BufferCircular(capacidad=48000)
+    total = 400_000
+    bloque = 512
+    # Hasta donde ha leido el lector, para que el escritor no le saque mas de
+    # medio buffer: lo que se prueba es que la marca no se descuadra, no que
+    # pasa cuando el lector se queda un segundo entero sin leer.
+    leido_hasta = [0]
+
+    def escribir():
+        for inicio in range(0, total, bloque):
+            while inicio - leido_hasta[0] > 20_000:
+                time.sleep(0)
+            buffer.escribir(np.arange(inicio, inicio + bloque, dtype=np.float32))
+
+    hilo = threading.Thread(target=escribir)
+    leido: list[np.ndarray] = []
+    visto = 0
+    hilo.start()
+    while hilo.is_alive():
+        trozo, visto = buffer.leer_desde(visto)
+        leido_hasta[0] = visto
+        leido.append(trozo)
+    hilo.join()
+    trozo, visto = buffer.leer_desde(visto)
+    leido.append(trozo)
+
+    todo = np.concatenate(leido)
+    # Float32 representa exactos los enteros hasta 2^24, de sobra para 400 000.
+    assert np.array_equal(todo, np.arange(todo.size, dtype=np.float32))
+    assert todo.size == buffer.total_escrito
+
+
+def test_la_captura_deja_leer_seguido_lo_que_entrega_el_callback():
+    captura = CapturaAudio(indice_dispositivo=3, abrir_stream=lambda callback, **kw: None)
+    bloque = np.arange(8, dtype=np.float32).reshape(-1, 1)
+    captura._callback(bloque, 8, None, None)
+    captura._callback(bloque + 8, 8, None, None)
+    trozo, visto = captura.leer_desde(0)
+    assert np.array_equal(trozo, np.arange(16, dtype=np.float32))
+    assert visto == captura.total_capturado == 16

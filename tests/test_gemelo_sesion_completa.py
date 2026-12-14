@@ -54,6 +54,7 @@ tiene hoy:
 
 import time
 
+import numpy as np
 import pytest
 
 from nucleo.afinaciones import PERFILES
@@ -203,6 +204,7 @@ class PasadaCompleta:
         cadencia_ms: float,
         cuadros: int,
         arranque_tardio_ms: float,
+        grabacion: np.ndarray,
     ) -> None:
         self.interpretacion = interpretacion
         self.registro = registro
@@ -219,6 +221,8 @@ class PasadaCompleta:
         # El cabezal nace con ese retraso, asi que TODO lo que la sesion publica sale
         # adelantado en esa misma cantidad.
         self.arranque_tardio_ms = arranque_tardio_ms
+        # Lo que el carril grabo de la pasada (etapa 4c), en int16.
+        self.grabacion = grabacion
 
 
 def _correr_la_sesion_entera(pieza, interpretacion: Interpretacion) -> PasadaCompleta:
@@ -309,6 +313,9 @@ def _correr_la_sesion_entera(pieza, interpretacion: Interpretacion) -> PasadaCom
     finally:
         carril.detener()
         sesion.detener()
+    # Despues de detener, que es cuando el usuario la oye: la grabacion sobrevive
+    # a la parada.
+    grabacion = carril._grabadora.muestras()
 
     # La cadencia de LA PASADA, no la de toda la vida de la sesion: los cuadros de
     # antes de `carril.iniciar` -los de la cabecera tecnica- no cuentan, porque la
@@ -335,6 +342,7 @@ def _correr_la_sesion_entera(pieza, interpretacion: Interpretacion) -> PasadaCom
         cadencia_ms=cadencia_ms,
         cuadros=len(de_la_pasada),
         arranque_tardio_ms=arranque_tardio_ms,
+        grabacion=grabacion,
     )
 
 
@@ -663,3 +671,42 @@ def test_la_pasada_viva_no_tarda_mas_de_lo_que_dura_el_audio(pasada):
         f"la pasada se completo en {viva.reloj_s:.2f} s y el audio dura "
         f"{viva.interpretacion.duracion_s:.2f} s: el cabezal corrio sin musica"
     )
+
+
+@pytest.mark.slow
+def test_la_grabacion_de_la_pasada_es_el_audio_que_el_gemelo_toco(pasada):
+    """Etapa 4c, por el camino de produccion: callback de audio, buffer circular,
+    hilo de analisis y grabadora. Lo grabado tiene que ser un tramo SEGUIDO del
+    audio que el cable entrego, muestra a muestra: ni un bloque repetido ni uno
+    saltado, que es lo que se oiria como un chasquido.
+
+    Se compara contra el audio del gemelo pasado a int16 igual que lo pasa la
+    grabadora. Donde empieza el tramo no se sabe de antemano -depende de cuanto
+    habia entregado el cable al arrancar-, asi que se busca; lo que se afirma es
+    que existe y que desde ahi coincide entero.
+    """
+    viva, _, _ = pasada
+    grabacion = viva.grabacion
+    assert grabacion.size > 0, "el carril no grabo nada de la pasada"
+
+    tocado = np.round(
+        np.clip(viva.interpretacion.muestras, -1.0, 1.0) * 32767.0
+    ).astype(np.int16)
+    # El principio de lo grabado, buscado en lo tocado. `find` sobre los bytes
+    # puede caer en mitad de una muestra, de ahi el bucle hasta una posicion par.
+    aguja = grabacion[:2048].tobytes()
+    pajar = tocado.tobytes()
+    donde = pajar.find(aguja)
+    while donde % 2 == 1:
+        donde = pajar.find(aguja, donde + 1)
+    assert donde >= 0, "el principio de la grabacion no esta en el audio del gemelo"
+    inicio = donde // 2
+
+    comun = min(grabacion.size, tocado.size - inicio)
+    assert comun > viva.interpretacion.frecuencia_muestreo, (
+        "la grabacion coincide con el gemelo menos de un segundo"
+    )
+    assert np.array_equal(grabacion[:comun], tocado[inicio : inicio + comun])
+    # Y lo que sobra, si sobra, es el silencio que el cable entrega tras la
+    # ultima nota.
+    assert not grabacion[comun:].any()

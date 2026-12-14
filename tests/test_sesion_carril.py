@@ -52,8 +52,9 @@ class SesionAudioFalsa:
     """Doble de `Sesion` con `senal_ausente` mutable desde la prueba.
 
     El nucleo NO lleva un interruptor que solo exista para los tests: el doble
-    vive aqui. `SesionCarril` solo necesita de su sesion de audio tres cosas,
-    asi que el doble tiene exactamente esas tres.
+    vive aqui. `SesionCarril` solo necesita de su sesion de audio cuatro cosas,
+    asi que el doble tiene exactamente esas cuatro. La cuarta, `leer_desde`, es
+    de la grabacion de la pasada (etapa 4c): aqui contesta que no hay captura.
 
     `detener()` es una cuarta, pero no la usa `SesionCarril`: la llaman las
     pruebas al terminar, igual que se apagaria una sesion de verdad.
@@ -65,6 +66,10 @@ class SesionAudioFalsa:
 
     def registrar_observador(self, observador):
         self.observadores.append(observador)
+
+    def leer_desde(self, total_previo):
+        # Sin captura que leer seguido: el carril no graba nada (etapa 4c).
+        return None, None
 
     def quitar_observador(self, observador):
         if observador in self.observadores:
@@ -1432,3 +1437,160 @@ def test_el_detector_usa_el_umbral_de_ruido_de_la_configuracion():
     sesion_carril = SesionCarril(sesion, reloj=reloj)
     detector, _ = sesion_carril._cobro_de_acordes(pieza_con_acorde())
     assert detector.umbral_ruido_dbfs == -30.0
+
+
+# --- Etapa 4c: oir la pasada ---------------------------------------------------
+
+FS_GRABACION = 48000
+# Las muestras que entran en un cuadro de analisis de 21 ms a 48 kHz.
+MUESTRAS_POR_CUADRO = 1008
+
+
+class SesionAudioConCable(SesionAudioFalsa):
+    """El doble de siempre, mas un cable por el que la prueba mete audio.
+
+    `leer_desde` contesta como la `Sesion` de verdad: con `None` solo dice desde
+    donde contar, y despues entrega lo que haya llegado desde entonces.
+    """
+
+    def __init__(self):
+        super().__init__()
+        self.audio = np.zeros(0, dtype=np.float32)
+
+    def llegar(self, muestras: np.ndarray) -> None:
+        self.audio = np.concatenate((self.audio, muestras.astype(np.float32)))
+
+    def leer_desde(self, total_previo):
+        total = self.audio.size
+        if total_previo is None:
+            return None, total
+        return self.audio[total_previo:].copy(), total
+
+
+def carril_con_cable(reloj):
+    sesion = SesionAudioConCable()
+    return SesionCarril(sesion, reloj=reloj), sesion
+
+
+def sonar(sesion, reloj, segundos, valor=0.25, resultado=SILENCIO):
+    """Deja pasar `segundos` de pasada: en cada cuadro llega audio y se analiza."""
+    for _ in range(round(segundos / PASO_DE_CUADRO_S)):
+        sesion.llegar(np.full(MUESTRAS_POR_CUADRO, valor, dtype=np.float32))
+        publicar(sesion, reloj, resultado)
+
+
+def grabado(sesion_carril) -> np.ndarray:
+    import io
+
+    from scipy.io import wavfile
+
+    audio = sesion_carril.grabacion_wav()
+    assert audio is not None
+    frecuencia, muestras = wavfile.read(io.BytesIO(audio))
+    assert frecuencia == FS_GRABACION
+    return muestras
+
+
+def test_sin_pasada_no_hay_nada_que_oir():
+    reloj = RelojFalso()
+    sesion_carril, _ = carril_con_cable(reloj)
+    assert sesion_carril.grabacion_wav() is None
+
+
+def test_la_pasada_se_graba_desde_que_empieza_y_no_desde_antes():
+    """Lo que el cable entrego antes de `iniciar` no es de esta pasada."""
+    reloj = RelojFalso()
+    sesion_carril, sesion = carril_con_cable(reloj)
+    sesion.llegar(np.full(5000, 0.9, dtype=np.float32))  # de antes: no se graba
+
+    sesion_carril.iniciar(pieza_de([40, 45, 50, 55]))
+    sonar(sesion, reloj, 0.5, valor=0.25)
+
+    muestras = grabado(sesion_carril)
+    assert muestras.size == round(0.5 / PASO_DE_CUADRO_S) * MUESTRAS_POR_CUADRO
+    assert set(muestras.tolist()) == {round(0.25 * 32767)}
+    sesion_carril.detener()
+
+
+def test_lo_grabado_es_el_audio_que_llego_en_orden_y_sin_huecos():
+    reloj = RelojFalso()
+    sesion_carril, sesion = carril_con_cable(reloj)
+    sesion_carril.iniciar(pieza_de([40, 45, 50, 55]))
+    rampa = np.linspace(-0.5, 0.5, 20 * MUESTRAS_POR_CUADRO, dtype=np.float32)
+    for bloque in np.split(rampa, 20):
+        sesion.llegar(bloque)
+        publicar(sesion, reloj, SILENCIO)
+
+    assert np.array_equal(grabado(sesion_carril), np.round(rampa * 32767.0).astype(np.int16))
+    sesion_carril.detener()
+
+
+def test_al_terminar_la_pieza_se_graba_la_cola_y_despues_nada_mas():
+    """Quien se queda mirando el informe no llena la grabacion de silencio."""
+    from servidor.piezas import COLA_DE_GRABACION_S
+
+    reloj = RelojFalso()
+    sesion_carril, sesion = carril_con_cable(reloj)
+    sesion_carril.iniciar(pieza_de([40], tempo=120))
+
+    transcurrido = 0.0
+    while not sesion_carril.estado()["completado"]:
+        sonar(sesion, reloj, 0.1)
+        transcurrido += 0.1
+        assert transcurrido < 30, "la pieza de una nota no termino nunca"
+    al_terminar = sesion_carril.informe()["grabacion"]["duracion_s"]
+
+    sonar(sesion, reloj, COLA_DE_GRABACION_S + 1.0)
+    con_la_cola = sesion_carril.informe()["grabacion"]["duracion_s"]
+    sonar(sesion, reloj, 5.0)
+    mucho_despues = sesion_carril.informe()["grabacion"]["duracion_s"]
+
+    # La cola entra (con un cuadro o dos de holgura), y lo de despues no.
+    assert con_la_cola - al_terminar == pytest.approx(COLA_DE_GRABACION_S, abs=0.2)
+    assert mucho_despues == con_la_cola
+    sesion_carril.detener()
+
+
+def test_detener_no_borra_la_grabacion_y_empezar_otra_pasada_si():
+    reloj = RelojFalso()
+    sesion_carril, sesion = carril_con_cable(reloj)
+    sesion_carril.iniciar(pieza_de([40, 45, 50, 55]))
+    sonar(sesion, reloj, 0.3, valor=0.25)
+    sesion_carril.detener()
+
+    # Parado, se sigue pudiendo oir, y lo que llegue ya no se graba.
+    sesion.llegar(np.full(4000, 0.9, dtype=np.float32))
+    antes = grabado(sesion_carril)
+    assert set(antes.tolist()) == {round(0.25 * 32767)}
+
+    sesion_carril.iniciar(pieza_de([40, 45, 50, 55]))
+    sonar(sesion, reloj, 0.2, valor=-0.5)
+    despues = grabado(sesion_carril)
+    assert set(despues.tolist()) == {round(-0.5 * 32767)}
+    assert despues.size == round(0.2 / PASO_DE_CUADRO_S) * MUESTRAS_POR_CUADRO
+    sesion_carril.detener()
+
+
+def test_el_informe_dice_si_hay_grabacion_y_cuanto_dura():
+    reloj = RelojFalso()
+    sesion_carril, sesion = carril_con_cable(reloj)
+    sesion_carril.iniciar(pieza_de([40, 45, 50, 55]))
+    assert sesion_carril.informe()["grabacion"]["disponible"] is False
+
+    sonar(sesion, reloj, 1.0)
+    grabacion = sesion_carril.informe()["grabacion"]
+    assert grabacion["disponible"] is True
+    assert grabacion["recortada"] is False
+    assert grabacion["duracion_s"] == pytest.approx(1.0, abs=0.03)
+    sesion_carril.detener()
+
+
+def test_sin_captura_que_leer_el_carril_funciona_y_no_graba():
+    """Con el dispositivo cerrado `leer_desde` contesta (None, None)."""
+    reloj = RelojFalso()
+    sesion_carril, sesion = carril(reloj)
+    sesion_carril.iniciar(pieza_de([40, 45]))
+    publicar(sesion, reloj, SILENCIO, cuadros=20)
+    assert sesion_carril.informe()["grabacion"]["disponible"] is False
+    assert sesion_carril.grabacion_wav() is None
+    sesion_carril.detener()

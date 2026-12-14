@@ -331,6 +331,9 @@ body {
 
 /* El informe de la pasada */
 .informe-pasada { margin: 12px 0; }
+.grabacion-pasada { margin: 12px 0; }
+.grabacion-pasada audio { width: 100%; max-width: 480px; display: block; }
+.nota-grabacion { color: var(--tenue); font-size: 13px; margin: 6px 0; }
 .tabla-informe { border-collapse: collapse; font-size: 14px; margin: 8px 0; }
 .tabla-informe th, .tabla-informe td { padding: 4px 12px; text-align: left; border-bottom: 1px solid var(--borde); }
 .aviso-informe { color: var(--desviada); font-size: 13px; margin: 4px 0; }

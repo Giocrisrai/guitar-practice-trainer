@@ -611,6 +611,10 @@ class SesionAudioFalsa:
     def registrar_observador(self, observador):
         self.observadores.append(observador)
 
+    def leer_desde(self, total_previo):
+        # Sin captura que leer seguido: el carril no graba nada (etapa 4c).
+        return None, None
+
     def quitar_observador(self, observador):
         if observador in self.observadores:
             self.observadores.remove(observador)
@@ -1734,3 +1738,42 @@ def test_arrancar_con_cuenta_atras_y_click_no_deja_el_click_sonando_antes_de_hor
         assert captura.arranques == 1
         assert estado["click_sonando"] is True
         assert estado["instante_s"] == 0
+
+
+# --- Etapa 4c: oir la pasada ---------------------------------------------------
+
+
+def test_sin_ninguna_pasada_grabada_el_audio_es_un_404_que_lo_explica(cliente):
+    respuesta = cliente.get("/api/piezas/grabacion")
+    assert respuesta.status_code == 404
+    assert "grabada" in respuesta.json()["detail"]
+
+
+def test_el_informe_trae_el_resumen_de_la_grabacion(cliente):
+    iniciar(cliente)
+    grabacion = cliente.get("/api/piezas/informe").json()["grabacion"]
+    assert set(grabacion) == {"disponible", "duracion_s", "recortada", "maximo_s"}
+
+
+def test_el_audio_de_la_pasada_se_sirve_como_wav_y_sin_cache(cliente):
+    """La direccion es siempre la misma y el contenido no: si el navegador la
+    guardara, haria oir la pasada de antes.
+    """
+    import io
+
+    import numpy as np
+    from scipy.io import wavfile
+
+    # La captura de estas pruebas no entrega audio seguido, asi que se le da a
+    # la grabadora a mano: lo que se prueba aqui es el camino HTTP.
+    grabadora = cliente.app.state.carril._grabadora
+    grabadora.empezar()
+    grabadora.anotar(np.full(4800, 0.5, dtype=np.float32))
+
+    respuesta = cliente.get("/api/piezas/grabacion")
+    assert respuesta.status_code == 200
+    assert respuesta.headers["content-type"] == "audio/wav"
+    assert respuesta.headers["cache-control"] == "no-store"
+    frecuencia, muestras = wavfile.read(io.BytesIO(respuesta.content))
+    assert frecuencia == 48000
+    assert muestras.size == 4800

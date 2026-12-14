@@ -246,6 +246,30 @@ class Sesion:
             return None
         return captura.leer_ventana(muestras)
 
+    def leer_desde(self, total_previo: int | None) -> tuple[np.ndarray | None, int | None]:
+        """Lo capturado desde la última vez que se preguntó, seguido y sin repetir.
+
+        Existe por la grabación de la pasada, que necesita TODO el audio y no una
+        ventana del presente. Se llama pasando el total que devolvió la llamada
+        anterior; con `None` no devuelve audio, solo el total desde el que
+        empezar a contar, que es como se marca el principio de una grabación.
+
+        Sin captura abierta devuelve `(None, None)`: al reabrirse el dispositivo
+        el contador vuelve a cero, así que el total viejo ya no significa nada y
+        quien llama tiene que volver a empezar.
+
+        Lo mismo con una captura que no sepa leer seguido. La real sabe; los
+        dobles de las pruebas que solo fingen una ventana no, y grabar no es
+        motivo para que dejen de servir.
+        """
+        captura = self._captura
+        leer = getattr(captura, "leer_desde", None)
+        if leer is None:
+            return None, None
+        if total_previo is None:
+            return None, captura.total_capturado
+        return leer(total_previo)
+
     def diagnostico(
         self, nivel_db: float | None = None, esperando_notas: bool = True
     ) -> Diagnostico:

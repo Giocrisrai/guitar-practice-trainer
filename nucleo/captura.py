@@ -40,6 +40,13 @@ class BufferCircular:
         self._datos = np.zeros(capacidad, dtype=np.float32)
         self._posicion = 0
         self._total = 0
+        # (posición, total) publicados JUNTOS, en una sola asignación. Lo lee
+        # `leer_desde`, que necesita las dos cifras del mismo instante: leídas
+        # por separado, un bloque que llegue entre una y otra las descuadra, y
+        # quien encadena lecturas —la grabadora— oiría un trozo repetido o un
+        # salto. Una tupla se cambia de golpe, así que no hace falta un candado
+        # que el callback de audio tendría que esperar.
+        self._marca: tuple[int, int] = (0, 0)
 
     @property
     def total_escrito(self) -> int:
@@ -62,6 +69,35 @@ class BufferCircular:
                 self._datos[: n - corte] = bloque[corte:]
             self._posicion = fin % self._capacidad
         self._total += n
+        # Al final, con los datos ya en su sitio: quien lea la marca nueva solo
+        # mira muestras que ya están escritas.
+        self._marca = (self._posicion, self._total)
+
+    def leer_desde(self, total_previo: int) -> tuple[np.ndarray, int]:
+        """Las muestras escritas desde `total_previo`, y el total hasta el que llegan.
+
+        Es la lectura para quien quiere TODO el audio seguido y no solo el
+        presente: se llama pasando el total que devolvió la vez anterior, y los
+        bloques encadenados no repiten ni se saltan una muestra.
+
+        Si desde la última lectura se escribió más de lo que cabe, lo más viejo
+        ya no existe: se devuelve lo que queda (como mucho la capacidad) y el
+        hueco se pierde. Con el buffer de un segundo y una lectura cada 21 ms no
+        pasa salvo que el lector se quede parado un segundo entero.
+
+        Con un `total_previo` MAYOR que el total —el de otro buffer, de antes de
+        reabrir el dispositivo— no se devuelve nada y el total sirve para volver
+        a empezar.
+        """
+        posicion, total = self._marca
+        n = min(total - total_previo, self._capacidad)
+        if n <= 0:
+            return np.zeros(0, dtype=np.float32), total
+        inicio = (posicion - n) % self._capacidad
+        if inicio + n <= self._capacidad:
+            return self._datos[inicio : inicio + n].copy(), total
+        corte = self._capacidad - inicio
+        return np.concatenate((self._datos[inicio:], self._datos[: n - corte])), total
 
     def leer_ultimas(self, n: int) -> np.ndarray | None:
         """Copia de las n muestras más recientes, o None si aún no hay tantas."""
@@ -222,3 +258,7 @@ class CapturaAudio:
     def leer_ventana(self, n: int) -> np.ndarray | None:
         """Últimas n muestras capturadas, o None si todavía no hay suficientes."""
         return self._buffer.leer_ultimas(n)
+
+    def leer_desde(self, total_previo: int) -> tuple[np.ndarray, int]:
+        """Lo capturado desde `total_previo`, seguido. Ver `BufferCircular.leer_desde`."""
+        return self._buffer.leer_desde(total_previo)

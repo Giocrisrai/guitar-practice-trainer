@@ -422,3 +422,57 @@ def test_de_oido_la_ayuda_por_tiempo_espera_mas():
     sesion.iniciar(sesion.generar("lectura", repeticiones=2, semilla=1), con_metronomo=False)
     assert sesion._evaluador.segundos_para_ayuda == SEGUNDOS_PARA_AYUDA
     sesion.detener()
+
+
+# --- Etapa 4c: leer el audio seguido ------------------------------------------
+
+
+def test_una_captura_que_no_sabe_leer_seguido_contesta_que_no_hay():
+    """Los dobles que solo fingen una ventana siguen sirviendo: no se graba."""
+    sesion_audio = Sesion(
+        Configuracion(dispositivo=3),
+        crear_captura=lambda **kw: CapturaFalsa(**kw),
+        listar=lambda: [CABLE],
+    )
+    sesion_audio.iniciar()
+    assert sesion_audio.leer_desde(None) == (None, None)
+    assert sesion_audio.leer_desde(100) == (None, None)
+    sesion_audio.detener()
+
+
+def test_la_sesion_deja_leer_seguido_lo_que_la_captura_entrega():
+    from nucleo.captura import CapturaAudio
+
+    callbacks = []
+
+    class StreamMudo:
+        def start(self): pass
+        def stop(self): pass
+        def close(self): pass
+
+    def abrir(callback, **kw):
+        callbacks.append(callback)
+        return StreamMudo()
+
+    sesion_audio = Sesion(
+        Configuracion(dispositivo=3),
+        crear_captura=lambda **kw: CapturaAudio(abrir_stream=abrir, **kw),
+        listar=lambda: [CABLE],
+    )
+    sesion_audio.iniciar()
+    entregar = lambda bloque: callbacks[-1](bloque.reshape(-1, 1), bloque.size, None, None)
+
+    entregar(np.full(256, 0.1, dtype=np.float32))
+    # Con None no hay audio: solo desde donde contar.
+    muestras, total = sesion_audio.leer_desde(None)
+    assert muestras is None and total == 256
+
+    entregar(np.full(256, 0.2, dtype=np.float32))
+    entregar(np.full(256, 0.3, dtype=np.float32))
+    muestras, total = sesion_audio.leer_desde(total)
+    assert total == 768
+    assert np.allclose(muestras, np.concatenate((np.full(256, 0.2), np.full(256, 0.3))))
+
+    sesion_audio.detener()
+    # Con la captura cerrada el total viejo ya no significa nada.
+    assert sesion_audio.leer_desde(total) == (None, None)

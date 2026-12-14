@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { detenerPiezaAlSalir } from "./detencionAlSalir";
+import type { ResumenGrabacion } from "./GrabacionPasada";
 import { crearReloj, type Reloj } from "./relojCarril";
 import type {
   AjusteAcompanamiento,
@@ -108,6 +109,8 @@ export type PeticionPieza = PeticionEjercicio | PeticionCancion | PeticionHuella
 export interface InformeConHistorial {
   informe: Informe;
   historial: Historial;
+  /** Si hay audio de la pasada para oír. `null` con un servidor que no graba. */
+  grabacion: ResumenGrabacion | null;
 }
 
 export interface SesionCarril {
@@ -528,7 +531,11 @@ export function useCarril(
         return null;
       }
       setError(null);
-      return { informe: datos.informe, historial: datos.historial };
+      return {
+        informe: datos.informe,
+        historial: datos.historial,
+        grabacion: datos.grabacion ?? null,
+      };
     } catch (excepcion) {
       setError(excepcion instanceof Error ? excepcion.message : "No se pudo contactar al servidor");
       return null;

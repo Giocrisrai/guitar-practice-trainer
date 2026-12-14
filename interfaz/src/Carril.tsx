@@ -28,6 +28,7 @@ import type { PerfilAfinacion } from "./tipos";
 import type { FamiliaEjercicio } from "./tiposEjercicio";
 import type { EstadoEstudio } from "./tiposEstudio";
 import type { Clasificacion, NotaDePieza, NotaTocada, Pieza } from "./tiposPieza";
+import { GrabacionPasada } from "./GrabacionPasada";
 import { InformePasada } from "./InformePasada";
 import { useCarril, type InformeConHistorial, type PeticionPieza } from "./useCarril";
 import { VistaEscrita } from "./VistaEscritaPieza";
@@ -1179,6 +1180,10 @@ export function Carril({ peticion = null }: PropiedadesCarril) {
         </button>
       ) : (
         <>
+          {/* Oír antes que leer: la tabla dice dónde fue mal, y esto cómo sonó. */}
+          {informe.grabacion && estado && (
+            <GrabacionPasada grabacion={informe.grabacion} arranque={estado.arranque} />
+          )}
           <InformePasada
             informe={informe.informe}
             historial={informe.historial}
