@@ -18,7 +18,7 @@ interface Props {
    */
   deOido?: boolean;
   /**
-   * Las veces anteriores que se terminó este mismo ejercicio en la sesión. Se
+   * Las veces anteriores que se terminó este mismo ejercicio. Se
    * enseñan tal cual, sin decir si esta fue mejor: con notas sorteadas y tempos
    * distintos, eso lo juzga quien las lee.
    */
@@ -52,7 +52,7 @@ export function Informe({ informe, onReiniciar, deOido = false, anteriores = [] 
 
       {anteriores.length > 0 && (
         <div className="intentos-anteriores">
-          <h3>Las veces anteriores en esta sesión</h3>
+          <h3>Las veces anteriores</h3>
           <ol>
             {anteriores.map((intento, i) => (
               // El orden no cambia y no hay otra identidad: son intentos pasados.

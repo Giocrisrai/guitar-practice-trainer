@@ -4,6 +4,7 @@ import {
   calificacion,
   cuerdasElegibles,
   fraccionProgreso,
+  diaDeIntento,
   frasesDeFallos,
   instruccionDeOido,
   mensajeDeFallo,
@@ -351,5 +352,36 @@ describe("textoDeIntento", () => {
     expect(textoDeIntento({ ...intento, con_ayuda: 3 })).toBe(
       "5 de 8 a la primera, a 60 ppm (3 notas con ayuda)"
     );
+  });
+});
+
+describe("diaDeIntento", () => {
+  it("dice el día y el mes, sin año ni hora", () => {
+    expect(diaDeIntento("2026-12-14T18:30:05")).toBe("14 dic");
+    expect(diaDeIntento("2027-01-03T00:00:01")).toBe("3 ene");
+  });
+
+  it("no corre el día cerca de medianoche: se lee del texto", () => {
+    expect(diaDeIntento("2026-12-14T23:59:59")).toBe("14 dic");
+    expect(diaDeIntento("2026-12-14T00:00:00")).toBe("14 dic");
+  });
+
+  it("sin fecha, o con una que no se entiende, es null", () => {
+    expect(diaDeIntento(null)).toBeNull();
+    expect(diaDeIntento(undefined)).toBeNull();
+    expect(diaDeIntento("ayer")).toBeNull();
+    expect(diaDeIntento("2026-13-01T00:00:00")).toBeNull();
+    expect(diaDeIntento("2026-12-00T00:00:00")).toBeNull();
+  });
+});
+
+describe("textoDeIntento con fecha", () => {
+  it("empieza por el día", () => {
+    expect(
+      textoDeIntento({
+        ejercicio: "e", tempo: 60, notas: 8, aciertos_a_la_primera: 5, fallos: 4, con_ayuda: 0,
+        cuando: "2026-12-14T18:30:05",
+      })
+    ).toBe("14 dic — 5 de 8 a la primera, a 60 ppm");
   });
 });

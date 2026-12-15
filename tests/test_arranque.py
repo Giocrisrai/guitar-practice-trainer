@@ -42,3 +42,22 @@ def test_esperar_al_servidor_agota_el_limite_si_nadie_escucha():
     """
     puerto_sin_nada_escuchando = 47125
     assert _esperar_al_servidor(puerto_sin_nada_escuchando, limite_espera=0.3) is False
+
+
+def test_sin_pedir_guardar_no_hay_escritor_de_intentos(tmp_path, monkeypatch):
+    monkeypatch.setattr("servidor.sesion.listar_dispositivos_entrada", lambda: [])
+    app, sesion = construir_aplicacion(ruta_config=tmp_path / "config.json")
+    assert app.state.escritor_de_intentos is None
+    sesion.detener()
+
+
+def test_al_pedir_guardar_los_intentos_van_al_lado_del_historial(tmp_path, monkeypatch):
+    monkeypatch.setattr("servidor.sesion.listar_dispositivos_entrada", lambda: [])
+    app, sesion = construir_aplicacion(
+        ruta_config=tmp_path / "config.json", ruta_historial=tmp_path / "historial.json"
+    )
+    escritor = app.state.escritor_de_intentos
+    assert escritor.ruta == tmp_path / "intentos.json"
+    escritor.detener()
+    app.state.escritor_del_historial.detener()
+    sesion.detener()

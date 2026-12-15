@@ -13,6 +13,7 @@ from fastapi import FastAPI
 from servidor import configuracion as config_modulo
 from servidor.app import crear_app
 from servidor.historial import RUTA_POR_DEFECTO as RUTA_DEL_HISTORIAL
+from servidor.intentos import NOMBRE_DEL_ARCHIVO, EscritorDeIntentos
 from servidor.ejercicios import SesionPractica
 from servidor.sesion import Sesion
 
@@ -60,11 +61,18 @@ def construir_aplicacion(
         if diagnostico.accion:
             print(f"  {diagnostico.accion}")
 
-    practica = SesionPractica(sesion)
+    # Los intentos de los ejercicios se guardan con la misma condicion que el
+    # historial y a su lado: quien no pidio guardar no encuentra archivos nuevos.
+    libreta = None
+    if ruta_historial is not None:
+        libreta = EscritorDeIntentos(ruta_historial.with_name(NOMBRE_DEL_ARCHIVO))
+        libreta.arrancar()
+    practica = SesionPractica(sesion, libreta=libreta)
     # Sin ruta no se guarda nada: «el historial dura lo que dure el servidor» es
     # decision del usuario (spec 2026-10-23). Se activa con --guardar-historial.
     app = crear_app(sesion, RUTA_INTERFAZ, practica, ruta_historial=ruta_historial)
     app.state.ruta_config = ruta
+    app.state.escritor_de_intentos = libreta
     return app, sesion
 
 
@@ -80,7 +88,10 @@ def main(argv: list[str] | None = None) -> int:
     analizador.add_argument(
         "--guardar-historial",
         action="store_true",
-        help="Guarda las pasadas en historial.json (por defecto no se escribe nada)",
+        help=(
+            "Guarda las pasadas en historial.json y los ejercicios terminados en "
+            "intentos.json (por defecto no se escribe nada)"
+        ),
     )
     argumentos = analizador.parse_args(argv)
 
@@ -115,6 +126,8 @@ def main(argv: list[str] | None = None) -> int:
         app.state.practica.detener()
         if app.state.escritor_del_historial is not None:
             app.state.escritor_del_historial.detener()
+        if app.state.escritor_de_intentos is not None:
+            app.state.escritor_de_intentos.detener()
         sesion.detener()
     return 0
 

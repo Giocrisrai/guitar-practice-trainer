@@ -1292,8 +1292,7 @@ Al repetir un ejercicio, el informe lista cómo fueron las veces anteriores: «5
 8 a la primera, a 60 ppm». Sirve para ver si la tercera pasada por la misma
 escala fue mejor que la primera.
 
-- **Vive en memoria**: al cerrar el servidor se pierde. No va al historial en
-  disco.
+- **Vive en memoria** salvo que pidas guardar: ver la etapa 4h.
 - Se listan los intentos, no se dice «mejoraste»: en lectura, eco e intervalos
   las notas se sortean cada vez y el tempo puede cambiar.
 - Solo cuentan los ejercicios terminados, y solo los de notas; los cambios de
@@ -1301,6 +1300,21 @@ escala fue mejor que la primera.
 
 El diseño está en
 [`2026-12-14-intentos-de-la-sesion-design.md`](docs/superpowers/specs/2026-12-14-intentos-de-la-sesion-design.md).
+
+### Etapa 4h, los intentos se guardan en disco
+
+Con `--guardar-historial`, cada ejercicio terminado se añade a `intentos.json`,
+al lado de `historial.json`, y al volver a arrancar el informe lista también los
+de otros días: «14 dic — 5 de 8 a la primera, a 60 ppm».
+
+- Sin esa opción no se escribe nada y los intentos duran lo que el servidor.
+- El archivo es tuyo y no va al repositorio (`.gitignore`); se entiende
+  abriéndolo. Si no se puede leer se aparta como `.roto`, no se borra.
+- No hay pantalla propia ni gráfica: los intentos solo aparecen en el informe
+  del mismo ejercicio.
+
+El diseño está en
+[`2026-12-14-intentos-en-disco-design.md`](docs/superpowers/specs/2026-12-14-intentos-en-disco-design.md).
 
 De la antigua etapa 4 quedan **guardar audio en disco** —que pide una decisión
 tuya de privacidad— y los efectos, los dos sin diseño.

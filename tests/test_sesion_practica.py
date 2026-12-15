@@ -567,7 +567,9 @@ def test_repetir_el_mismo_ejercicio_trae_el_intento_anterior():
 
     sesion.iniciar(ejercicio, con_metronomo=False)
     # Ya al empezar la segunda vez se sabe como fue la primera.
-    assert sesion.estado()["intentos_anteriores"] == [
+    (primero,) = sesion.estado()["intentos_anteriores"]
+    assert primero.pop("cuando")
+    assert [primero] == [
         {
             "ejercicio": ejercicio.clave,
             "tempo": 70,

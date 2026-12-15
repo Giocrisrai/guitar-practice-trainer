@@ -155,6 +155,11 @@ export interface IntentoAnterior {
   fallos: number;
   /** Notas que se acertaron con la respuesta ya enseñada. */
   con_ayuda: number;
+  /**
+   * Cuándo se terminó: hora local del servidor, «2026-12-14T18:30:05». Puede
+   * faltar en un archivo escrito a mano.
+   */
+  cuando?: string | null;
 }
 
 /** Lo que comparten los dos tipos de estado, de acordes y de notas. */
@@ -180,8 +185,8 @@ interface EstadoEjercicioComun {
    */
   referencia_disponible: boolean;
   /**
-   * Las veces anteriores que se terminó este mismo ejercicio desde que arrancó
-   * el servidor, de la más antigua a la más reciente. La que se acaba de
+   * Las veces anteriores que se terminó este mismo ejercicio, de la más antigua
+   * a la más reciente. Si el servidor guarda en disco, también las de otros días. La que se acaba de
    * terminar no está: esa es el informe.
    */
   intentos_anteriores: IntentoAnterior[];

@@ -16,6 +16,10 @@ config_local.json
 historial.json
 historial.json.roto
 historial.json.parcial
+# Los ejercicios terminados del usuario (etapa 4h): igual de suyos.
+intentos.json
+intentos.json.roto
+intentos.json.parcial
 *.egg-info/
 
 # La biblioteca de canciones del usuario. Son archivos de terceros -partituras y

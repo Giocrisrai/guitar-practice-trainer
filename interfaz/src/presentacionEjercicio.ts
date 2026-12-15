@@ -247,14 +247,35 @@ export function frasesDeFallos(resumen: ResumenDeFallos): string[] {
 }
 
 /**
- * Un intento anterior, en una línea: «5 de 8 a la primera, a 60 ppm».
+ * Un intento anterior, en una línea: «14 dic — 5 de 8 a la primera, a 60 ppm».
+ * Sin fecha, la línea empieza por la cuenta.
  *
  * El tempo va siempre: el mismo ejercicio se puede repetir más deprisa, y «6 de
  * 8» a 90 no es peor que «7 de 8» a 60. Las notas con la respuesta enseñada se
  * dicen solo si las hubo.
  */
 export function textoDeIntento(intento: IntentoAnterior): string {
-  const base = `${intento.aciertos_a_la_primera} de ${intento.notas} a la primera, a ${intento.tempo} ppm`;
+  const dia = diaDeIntento(intento.cuando);
+  const cuenta = `${intento.aciertos_a_la_primera} de ${intento.notas} a la primera, a ${intento.tempo} ppm`;
+  const base = dia === null ? cuenta : `${dia} — ${cuenta}`;
   if (intento.con_ayuda === 0) return base;
   return `${base} (${contar(intento.con_ayuda, "nota", "notas")} con ayuda)`;
+}
+
+const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+
+/**
+ * El día de un intento, «14 dic», o `null` si no trae fecha que se entienda.
+ *
+ * Se lee del texto y no con `Date`: el servidor escribe su hora local sin zona,
+ * y pasarla por `Date` podría correr el día según dónde esté el navegador. El
+ * año no se dice: lo que se compara son días cercanos.
+ */
+export function diaDeIntento(cuando: string | null | undefined): string | null {
+  const partes = /^(\d{4})-(\d{2})-(\d{2})/.exec(cuando ?? "");
+  if (partes === null) return null;
+  const mes = MESES[Number(partes[2]) - 1];
+  const dia = Number(partes[3]);
+  if (mes === undefined || dia < 1 || dia > 31) return null;
+  return `${dia} ${mes}`;
 }

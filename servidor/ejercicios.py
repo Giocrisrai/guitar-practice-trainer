@@ -1,6 +1,7 @@
 """La sesion de practica: une el generador, el evaluador, el metronomo y el tono."""
 
 import threading
+from datetime import datetime
 from typing import Callable
 
 from nucleo.afinaciones import PERFILES
@@ -20,6 +21,7 @@ from nucleo.ejercicios.generadores.lectura import generar_lectura
 from nucleo.ejercicios.generadores.oido import generar_eco
 from nucleo.ejercicios.modelo import Ejercicio
 from nucleo.sintesis import Metronomo, ReproductorTonos, SalidaAudio
+from servidor.intentos import EscritorDeIntentos
 from servidor.sesion import Sesion
 
 GENERADORES: dict[str, Callable[..., Ejercicio]] = {
@@ -46,8 +48,19 @@ class SesionPractica:
     deteccion de ataques necesita todos los resultados, no el ultimo.
     """
 
-    def __init__(self, sesion_audio: Sesion, salida: SalidaAudio | None = None) -> None:
+    def __init__(
+        self,
+        sesion_audio: Sesion,
+        salida: SalidaAudio | None = None,
+        libreta: EscritorDeIntentos | None = None,
+        reloj: Callable[[], datetime] | None = None,
+    ) -> None:
+        """`libreta` es quien guarda los intentos en disco; sin ella duran lo que
+        el servidor. `reloj` fecha cada intento, y existe para las pruebas.
+        """
         self._sesion_audio = sesion_audio
+        self._libreta = libreta
+        self._reloj = reloj or datetime.now
         self._salida = salida or SalidaAudio()
         self._ejercicio: Ejercicio | None = None
         self._evaluador: EvaluadorEjercicio | None = None
@@ -73,7 +86,13 @@ class SesionPractica:
         # análisis no escribe en disco. Es una tupla que se sustituye entera, de
         # modo que quien la lee desde otro hilo ve la de antes o la de después,
         # nunca una a medias, y no hace falta candado.
-        self._intentos: tuple[dict, ...] = ()
+        # Con libreta, arranca con lo que hay en disco: se lee aqui, una vez y
+        # antes de que haya ejercicio, no en el hilo de analisis.
+        self._intentos: tuple[dict, ...] = (
+            ()
+            if libreta is None
+            else tuple(libreta.guardados()[-MAXIMO_DE_INTENTOS_RECORDADOS:])
+        )
         # Si el ejercicio en curso ya dejó su intento apuntado.
         self._anotado = False
 
@@ -130,7 +149,8 @@ class SesionPractica:
         Una vez por ejercicio, en el cuadro en que se completa. Solo los
         terminados: uno abandonado a medias no se compara con nada. Corre en el
         hilo de análisis, así que no espera ni escribe en ningún sitio: construye
-        una tupla nueva y la publica.
+        una tupla nueva, la publica y, si hay libreta, le deja el intento en su
+        cola.
         """
         ejercicio = self._ejercicio
         if ejercicio is None:
@@ -143,9 +163,14 @@ class SesionPractica:
             "aciertos_a_la_primera": resultado.aciertos_a_la_primera,
             "fallos": resultado.resumen_de_fallos()["fallos"],
             "con_ayuda": sum(1 for nota in resultado.notas if nota.ayuda_mostrada),
+            # Hora local y al segundo: es para leerla, no para ordenar.
+            "cuando": self._reloj().isoformat(timespec="seconds"),
         }
         self._intentos = (*self._intentos, intento)[-MAXIMO_DE_INTENTOS_RECORDADOS:]
         self._anotado = True
+        # Encola y vuelve: quien escribe es el hilo de la libreta.
+        if self._libreta is not None:
+            self._libreta.anotar(intento)
 
     def intentos_anteriores(self) -> list[dict]:
         """Las veces que YA se terminó este mismo ejercicio en la sesión.
