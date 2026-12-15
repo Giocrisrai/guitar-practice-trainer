@@ -6,6 +6,7 @@ import { Informe } from "./Informe";
 import { InformeCambios } from "./InformeCambios";
 import { Mastil } from "./Mastil";
 import {
+  esIntentoDeCambios,
   fraccionProgreso,
   instruccionDeOido,
   mensajeDeFallo,
@@ -13,6 +14,7 @@ import {
   pistaDeOido,
   posicionesAcertadas,
 } from "./presentacionEjercicio";
+import type { IntentoAnterior } from "./tiposEjercicio";
 import type { PerfilAfinacion } from "./tipos";
 import { useEjercicio } from "./useEjercicio";
 
@@ -56,7 +58,13 @@ export function Ejercicios() {
     const informe = estado.informe;
 
     if (avance?.completado && informe) {
-      return <InformeCambios informe={informe} onReiniciar={reiniciar} />;
+      return (
+        <InformeCambios
+          informe={informe}
+          onReiniciar={reiniciar}
+          anteriores={(estado.intentos_anteriores ?? []).filter(esIntentoDeCambios)}
+        />
+      );
     }
 
     if (avance) {
@@ -114,7 +122,9 @@ export function Ejercicios() {
         informe={informe}
         onReiniciar={reiniciar}
         deOido={ejercicio?.de_oido === true}
-        anteriores={estado?.intentos_anteriores ?? []}
+        anteriores={(estado?.intentos_anteriores ?? []).filter(
+          (i): i is IntentoAnterior => !esIntentoDeCambios(i)
+        )}
       />
     );
   }

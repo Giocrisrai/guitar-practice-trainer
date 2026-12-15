@@ -732,6 +732,21 @@ describe("Ejercicios", () => {
     expect(screen.getByText("14 dic — 6 de 8 a la primera, a 90 ppm (1 nota con ayuda)")).toBeTruthy();
   });
 
+  it("el informe de notas no pinta un intento de cambios colado", async () => {
+    render(<Ejercicios />);
+    await waitFor(() => expect(WebSocketFalso.ultimo).not.toBeNull());
+    const estado = estadoCompletado(false);
+    estado.intentos_anteriores = [
+      {
+        ejercicio: "c", tempo: 60, acordes: 8, logrados: 7, a_la_primera: 5,
+        tiempo_medio_de_cambio_s: 2,
+      },
+    ];
+    WebSocketFalso.ultimo!.enviar(estado);
+    await waitFor(() => expect(screen.getByText("Afinación nota a nota")).toBeTruthy());
+    expect(screen.queryByText("Las veces anteriores")).toBeNull();
+  });
+
   it("la primera vez el informe no habla de veces anteriores", async () => {
     render(<Ejercicios />);
     await waitFor(() => expect(WebSocketFalso.ultimo).not.toBeNull());
@@ -971,6 +986,53 @@ describe("Ejercicios", () => {
     await waitFor(() => expect(screen.getByText(/1.20 s por cambio/)).toBeTruthy());
     // El informe monofonico habla de notas a la primera; este, de acordes.
     expect(screen.queryByText(/notas a la primera/)).toBeNull();
+  });
+
+  it("el informe de cambios lista las veces anteriores, y solo las de cambios", async () => {
+    render(<Ejercicios />);
+    await waitFor(() => expect(WebSocketFalso.ultimo).not.toBeNull());
+    WebSocketFalso.ultimo!.enviar(
+      estadoDeAcordes({
+        evaluacion: {
+          indice: 2,
+          total: 2,
+          intentos: 0,
+          ayuda_visible: false,
+          completado: true,
+          acorde_actual: null,
+          faltan: [],
+          ultimo_cambio_s: 1.2,
+        },
+        informe: {
+          ejercicio: "cambios_do_sol",
+          completado: true,
+          acordes: [],
+          logrados: 2,
+          a_la_primera: 2,
+          tiempo_medio_de_cambio_s: 1.2,
+          cambio_mas_lento_s: 1.2,
+          cuerdas_problematicas: [],
+        },
+        intentos_anteriores: [
+          {
+            ejercicio: "cambios_do_sol", tempo: 60, acordes: 8, logrados: 7, a_la_primera: 5,
+            tiempo_medio_de_cambio_s: 2.345, cuando: "2026-12-14T18:30:05",
+          },
+          {
+            ejercicio: "cambios_do_sol", tempo: 60, acordes: 8, logrados: 0, a_la_primera: 0,
+            tiempo_medio_de_cambio_s: null,
+          },
+          // Uno de notas colado no debe pintarse aqui con campos que no tiene.
+          { ejercicio: "x", tempo: 60, notas: 8, aciertos_a_la_primera: 5, fallos: 1, con_ayuda: 0 },
+        ],
+      })
+    );
+    await waitFor(() => expect(screen.getByText("Las veces anteriores")).toBeTruthy());
+    expect(
+      screen.getByText("14 dic — 2.35 s por cambio, 7 de 8 acordes, a 60 ppm")
+    ).toBeTruthy();
+    expect(screen.getByText("sin cambios medidos, 0 de 8 acordes, a 60 ppm")).toBeTruthy();
+    expect(screen.queryByText(/a la primera, a 60 ppm/)).toBeNull();
   });
 
   it("el aviso del metronomo tambien sale en los ejercicios de acordes", async () => {

@@ -130,8 +130,11 @@ class SesionPractica:
         pausar el metronomo levanta una bandera. Ninguna de las dos cosas espera
         a que la salida de audio escriba nada.
         """
-        if self._evaluador_cambios is not None:
+        cambios = self._evaluador_cambios
+        if cambios is not None:
             self._observar_acordes(instante)
+            if not self._anotado and cambios.estado.completado:
+                self._anotar_cambios(cambios)
             self._ajustar_metronomo()
             return
         evaluador = self._evaluador
@@ -156,16 +159,44 @@ class SesionPractica:
         if ejercicio is None:
             return
         resultado = evaluador.resultado()
-        intento = {
-            "ejercicio": ejercicio.clave,
-            "tempo": ejercicio.tempo,
-            "notas": len(resultado.notas),
-            "aciertos_a_la_primera": resultado.aciertos_a_la_primera,
-            "fallos": resultado.resumen_de_fallos()["fallos"],
-            "con_ayuda": sum(1 for nota in resultado.notas if nota.ayuda_mostrada),
-            # Hora local y al segundo: es para leerla, no para ordenar.
-            "cuando": self._reloj().isoformat(timespec="seconds"),
-        }
+        self._publicar(
+            {
+                "ejercicio": ejercicio.clave,
+                "tempo": ejercicio.tempo,
+                "notas": len(resultado.notas),
+                "aciertos_a_la_primera": resultado.aciertos_a_la_primera,
+                "fallos": resultado.resumen_de_fallos()["fallos"],
+                "con_ayuda": sum(1 for nota in resultado.notas if nota.ayuda_mostrada),
+            }
+        )
+
+    def _anotar_cambios(self, evaluador: EvaluadorCambios) -> None:
+        """Lo mismo que `_anotar`, para un ejercicio de cambios de acorde.
+
+        El intento tiene OTRA forma, porque el informe de cambios mide otra cosa:
+        no hay notas ni fallos con nombre, hay acordes logrados y el tiempo de
+        cambio, que es su cifra de cabecera. `tiempo_medio_de_cambio_s` es None
+        si no se midió ningún cambio, que no es lo mismo que cero.
+        """
+        ejercicio = self._ejercicio
+        if ejercicio is None:
+            return
+        informe = evaluador.resultado()
+        self._publicar(
+            {
+                "ejercicio": ejercicio.clave,
+                "tempo": ejercicio.tempo,
+                "acordes": len(informe.acordes),
+                "logrados": informe.logrados,
+                "a_la_primera": informe.a_la_primera,
+                "tiempo_medio_de_cambio_s": informe.tiempo_medio_de_cambio_s,
+            }
+        )
+
+    def _publicar(self, intento: dict) -> None:
+        """Fecha el intento, lo publica en memoria y lo deja a la libreta."""
+        # Hora local y al segundo: es para leerla, no para ordenar.
+        intento["cuando"] = self._reloj().isoformat(timespec="seconds")
         self._intentos = (*self._intentos, intento)[-MAXIMO_DE_INTENTOS_RECORDADOS:]
         self._anotado = True
         # Encola y vuelve: quien escribe es el hilo de la libreta.

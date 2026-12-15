@@ -36,14 +36,23 @@ MAXIMO_EN_DISCO = 5000
 
 ESPERA_AL_PARAR_S = 2.0
 
-# Lo que tiene que traer un intento para que el informe sepa pintarlo.
-_CAMPOS = {
+# Lo que tiene que traer un intento para que el informe sepa pintarlo. Hay dos
+# formas, porque hay dos informes: el de notas y el de cambios de acorde. Las
+# distingue traer `acordes`.
+_CAMPOS_DE_NOTAS = {
     "ejercicio": str,
     "tempo": int,
     "notas": int,
     "aciertos_a_la_primera": int,
     "fallos": int,
     "con_ayuda": int,
+}
+_CAMPOS_DE_CAMBIOS = {
+    "ejercicio": str,
+    "tempo": int,
+    "acordes": int,
+    "logrados": int,
+    "a_la_primera": int,
 }
 
 
@@ -55,9 +64,15 @@ def _es_intento(dato: object) -> bool:
     """
     if not isinstance(dato, dict):
         return False
-    for campo, tipo in _CAMPOS.items():
+    de_cambios = "acordes" in dato
+    for campo, tipo in (_CAMPOS_DE_CAMBIOS if de_cambios else _CAMPOS_DE_NOTAS).items():
         valor = dato.get(campo)
         if not isinstance(valor, tipo) or isinstance(valor, bool):
+            return False
+    if de_cambios:
+        # None es «no se midio ningun cambio»; si trae algo, es un numero.
+        medio = dato.get("tiempo_medio_de_cambio_s")
+        if medio is not None and (isinstance(medio, bool) or not isinstance(medio, (int, float))):
             return False
     return dato.get("cuando") is None or isinstance(dato["cuando"], str)
 

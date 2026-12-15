@@ -6,6 +6,7 @@ import type {
   InformeServidor,
   InstrumentoEjercicio,
   IntentoAnterior,
+  IntentoDeCambiosAnterior,
   ResumenDeFallos,
 } from "./tiposEjercicio";
 
@@ -278,4 +279,26 @@ export function diaDeIntento(cuando: string | null | undefined): string | null {
   const dia = Number(partes[3]);
   if (mes === undefined || dia < 1 || dia > 31) return null;
   return `${dia} ${mes}`;
+}
+
+/** Si un intento anterior es de cambios de acorde y no de notas. */
+export function esIntentoDeCambios(
+  intento: IntentoAnterior | IntentoDeCambiosAnterior
+): intento is IntentoDeCambiosAnterior {
+  return "acordes" in intento;
+}
+
+/**
+ * Un intento anterior de cambios de acorde, en una línea:
+ * «14 dic — 1.50 s por cambio, 8 de 8 acordes, a 60 ppm».
+ *
+ * Empieza por el tiempo de cambio porque es la cifra de cabecera de ese informe.
+ * Sin ningún cambio medido no se escribe un «0.00 s»: se dice que no hubo.
+ */
+export function textoDeIntentoDeCambios(intento: IntentoDeCambiosAnterior): string {
+  const dia = diaDeIntento(intento.cuando);
+  const medio = intento.tiempo_medio_de_cambio_s;
+  const cambio = medio === null ? "sin cambios medidos" : `${medio.toFixed(2)} s por cambio`;
+  const cuenta = `${cambio}, ${intento.logrados} de ${intento.acordes} acordes, a ${intento.tempo} ppm`;
+  return dia === null ? cuenta : `${dia} — ${cuenta}`;
 }

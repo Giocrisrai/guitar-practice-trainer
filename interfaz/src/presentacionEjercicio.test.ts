@@ -5,6 +5,7 @@ import {
   cuerdasElegibles,
   fraccionProgreso,
   diaDeIntento,
+  esIntentoDeCambios,
   frasesDeFallos,
   instruccionDeOido,
   mensajeDeFallo,
@@ -16,6 +17,7 @@ import {
   raicesElegibles,
   textoDeFallos,
   textoDeIntento,
+  textoDeIntentoDeCambios,
   textoDesviacion,
 } from "./presentacionEjercicio";
 
@@ -383,5 +385,34 @@ describe("textoDeIntento con fecha", () => {
         cuando: "2026-12-14T18:30:05",
       })
     ).toBe("14 dic — 5 de 8 a la primera, a 60 ppm");
+  });
+});
+
+describe("intentos de cambios de acorde", () => {
+  const cambios = {
+    ejercicio: "cambios_do_sol", tempo: 60, acordes: 8, logrados: 7, a_la_primera: 5,
+    tiempo_medio_de_cambio_s: 2.345 as number | null,
+  };
+  const notas = { ejercicio: "e", tempo: 60, notas: 8, aciertos_a_la_primera: 5, fallos: 4, con_ayuda: 0 };
+
+  it("se distinguen de los de notas por traer acordes", () => {
+    expect(esIntentoDeCambios(cambios)).toBe(true);
+    expect(esIntentoDeCambios(notas)).toBe(false);
+  });
+
+  it("la línea empieza por el tiempo de cambio, con dos decimales", () => {
+    expect(textoDeIntentoDeCambios(cambios)).toBe("2.35 s por cambio, 7 de 8 acordes, a 60 ppm");
+  });
+
+  it("con fecha, empieza por el día", () => {
+    expect(textoDeIntentoDeCambios({ ...cambios, cuando: "2026-12-15T09:00:00" })).toBe(
+      "15 dic — 2.35 s por cambio, 7 de 8 acordes, a 60 ppm"
+    );
+  });
+
+  it("sin cambios medidos no se escribe un cero", () => {
+    const texto = textoDeIntentoDeCambios({ ...cambios, tiempo_medio_de_cambio_s: null });
+    expect(texto).toBe("sin cambios medidos, 7 de 8 acordes, a 60 ppm");
+    expect(texto).not.toMatch(/0\.00/);
   });
 });

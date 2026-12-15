@@ -256,3 +256,118 @@ def test_la_sesion_solo_carga_los_ultimos_que_caben_en_memoria(tmp_path, monkeyp
     assert [i["fallos"] for i in otra.estado()["intentos_anteriores"]] == [2, 1]
     otra.detener()
     otra_libreta.detener()
+
+
+# --- Etapa 4i: los cambios de acorde tambien dejan intento ----------------------
+
+
+def intento_de_cambios(medio: float | None = 1.5) -> dict:
+    return {
+        "ejercicio": "cambios_do_sol",
+        "tempo": 60,
+        "acordes": 8,
+        "logrados": 8,
+        "a_la_primera": 6,
+        "tiempo_medio_de_cambio_s": medio,
+        "cuando": "2026-12-15T10:00:00",
+    }
+
+
+def terminar_los_cambios(practica: SesionPractica) -> None:
+    """Da por tocados todos los acordes y deja pasar un cuadro por la sesion.
+
+    El detector de acordes tiene sus pruebas; aqui se alimenta al evaluador con
+    acordes ya reconocidos, cada uno tras un silencio y un segundo despues del
+    anterior, y se comprueba lo que hace la sesion al verlo terminado.
+    """
+    from nucleo.analisis.acordes import ResultadoAcorde
+
+    evaluador = practica._evaluador_cambios
+    instante = 0.0
+    for _ in range(200):
+        estado = evaluador.estado
+        if estado.completado:
+            break
+        for _ in range(5):
+            evaluador.procesar(ResultadoAcorde(estado="silencio", nivel_db=-80.0), instante)
+            instante += 0.021
+        midis = evaluador.midis_esperados
+        for _ in range(48):
+            evaluador.procesar(
+                ResultadoAcorde(
+                    estado="completo",
+                    nivel_db=-30.0,
+                    presencias={m: 0.8 for m in midis},
+                    faltan=(),
+                ),
+                instante,
+            )
+            instante += 0.021
+    assert evaluador.estado.completado
+    practica._observar(None, instante)
+
+
+def test_un_intento_de_cambios_se_guarda_y_se_lee(tmp_path):
+    ruta = tmp_path / NOMBRE_DEL_ARCHIVO
+    guardar_intentos([intento_de_cambios(), intento_de_cambios(None), intento(1)], ruta)
+    assert cargar_intentos(ruta) == [intento_de_cambios(), intento_de_cambios(None), intento(1)]
+
+
+def test_un_intento_de_cambios_con_mala_forma_se_salta(tmp_path):
+    ruta = tmp_path / NOMBRE_DEL_ARCHIVO
+    malos = [
+        {**intento_de_cambios(), "tiempo_medio_de_cambio_s": "rapido"},
+        {**intento_de_cambios(), "tiempo_medio_de_cambio_s": True},
+        {k: v for k, v in intento_de_cambios().items() if k != "logrados"},
+    ]
+    ruta.write_text(
+        json.dumps({"version": 1, "intentos": [*malos, intento_de_cambios()]}), encoding="utf-8"
+    )
+    assert cargar_intentos(ruta) == [intento_de_cambios()]
+
+
+def test_terminar_un_ejercicio_de_cambios_deja_su_intento(tmp_path):
+    ruta = tmp_path / NOMBRE_DEL_ARCHIVO
+    practica, libreta = practica_con_libreta(ruta, reloj=lambda: datetime(2026, 12, 15, 9, 0, 0))
+    ejercicio = practica.generar("cambios", repeticiones=2)
+    practica.iniciar(ejercicio, con_metronomo=False)
+    assert practica.estado()["intentos_anteriores"] == []
+    terminar_los_cambios(practica)
+    # El que se acaba de terminar no es un anterior.
+    assert practica.estado()["intentos_anteriores"] == []
+    assert libreta.vaciar()
+
+    practica.iniciar(ejercicio, con_metronomo=False)
+    (anterior,) = practica.estado()["intentos_anteriores"]
+    assert anterior["ejercicio"] == ejercicio.clave
+    assert anterior["acordes"] == anterior["logrados"] == len(ejercicio.acordes)
+    assert anterior["tiempo_medio_de_cambio_s"] > 0
+    assert anterior["cuando"] == "2026-12-15T09:00:00"
+    assert "notas" not in anterior
+    practica.detener()
+    libreta.detener()
+    assert cargar_intentos(ruta) == [anterior]
+
+
+def test_un_ejercicio_de_cambios_se_apunta_una_sola_vez(tmp_path):
+    practica, libreta = practica_con_libreta(tmp_path / NOMBRE_DEL_ARCHIVO)
+    ejercicio = practica.generar("cambios", repeticiones=2)
+    practica.iniciar(ejercicio, con_metronomo=False)
+    terminar_los_cambios(practica)
+    for instante in (100.0, 100.1, 100.2):
+        practica._observar(None, instante)
+    practica.iniciar(ejercicio, con_metronomo=False)
+    assert len(practica.estado()["intentos_anteriores"]) == 1
+    practica.detener()
+    libreta.detener()
+
+
+def test_los_cambios_a_medias_no_dejan_intento(tmp_path):
+    practica, libreta = practica_con_libreta(tmp_path / NOMBRE_DEL_ARCHIVO)
+    ejercicio = practica.generar("cambios", repeticiones=2)
+    practica.iniciar(ejercicio, con_metronomo=False)
+    practica._observar(None, 0.0)
+    practica.iniciar(ejercicio, con_metronomo=False)
+    assert practica.estado()["intentos_anteriores"] == []
+    practica.detener()
+    libreta.detener()

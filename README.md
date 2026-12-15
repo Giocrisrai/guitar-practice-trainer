@@ -1295,8 +1295,8 @@ escala fue mejor que la primera.
 - **Vive en memoria** salvo que pidas guardar: ver la etapa 4h.
 - Se listan los intentos, no se dice «mejoraste»: en lectura, eco e intervalos
   las notas se sortean cada vez y el tempo puede cambiar.
-- Solo cuentan los ejercicios terminados, y solo los de notas; los cambios de
-  acordes quedan fuera.
+- Solo cuentan los ejercicios terminados. Los cambios de acorde también (etapa
+  4i), con su propia línea: «1.50 s por cambio, 8 de 8 acordes, a 60 ppm».
 
 El diseño está en
 [`2026-12-14-intentos-de-la-sesion-design.md`](docs/superpowers/specs/2026-12-14-intentos-de-la-sesion-design.md).

@@ -162,6 +162,21 @@ export interface IntentoAnterior {
   cuando?: string | null;
 }
 
+/**
+ * Un ejercicio de cambios de acorde ya terminado, en resumen. Tiene otra forma
+ * que el de notas porque su informe mide otra cosa; lo distingue traer `acordes`.
+ */
+export interface IntentoDeCambiosAnterior {
+  ejercicio: string;
+  tempo: number;
+  acordes: number;
+  logrados: number;
+  a_la_primera: number;
+  /** `null` si no se midió ningún cambio, que no es lo mismo que cero. */
+  tiempo_medio_de_cambio_s: number | null;
+  cuando?: string | null;
+}
+
 /** Lo que comparten los dos tipos de estado, de acordes y de notas. */
 interface EstadoEjercicioComun {
   ejercicio: EjercicioServidor | null;
@@ -189,7 +204,7 @@ interface EstadoEjercicioComun {
    * a la más reciente. Si el servidor guarda en disco, también las de otros días. La que se acaba de
    * terminar no está: esa es el informe.
    */
-  intentos_anteriores: IntentoAnterior[];
+  intentos_anteriores: (IntentoAnterior | IntentoDeCambiosAnterior)[];
 }
 
 /**

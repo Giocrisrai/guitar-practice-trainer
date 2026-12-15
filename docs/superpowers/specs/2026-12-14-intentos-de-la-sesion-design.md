@@ -30,8 +30,8 @@ hablaba de la que acababa de tocar.
    línea dice el suyo.
 4. **Se lista, no se juzga.** No hay «mejoraste»: con notas sorteadas y tempos
    distintos, la comparación es de quien lee.
-5. **Solo los terminados**, y solo los de notas. Los cambios de acordes tienen
-   otro informe y quedan fuera.
+5. **Solo los terminados.** En la 4g, solo los de notas; los cambios de acorde
+   entraron en la 4i (ver §5).
 6. **Tope de 200 intentos** (`MAXIMO_DE_INTENTOS_RECORDADOS`), sin pensar: es para
    que un servidor abierto días no crezca sin fin.
 
@@ -40,3 +40,18 @@ hablaba de la que acababa de tocar.
 El intento se apunta en el hilo de análisis, en el cuadro en que el ejercicio se
 completa. No escribe en disco ni espera: construye una tupla nueva y la publica
 de una asignación, y quien lee desde el WebSocket ve la anterior o la nueva.
+
+## 5. Añadido en la etapa 4i: los cambios de acorde
+
+Un ejercicio de cambios terminado deja también su intento, con **otra forma**:
+acordes, logrados, a la primera y la mediana del tiempo de cambio (`null` si no
+se midió ninguno). Lo distingue traer `acordes`; el archivo de la 4h acepta las
+dos formas sin cambiar de versión, porque un archivo anterior sigue siendo
+válido.
+
+**DECISIÓN MÍA**: la línea del informe empieza por el tiempo de cambio —«1.50 s
+por cambio, 8 de 8 acordes, a 60 ppm»— porque es la cifra de cabecera de ese
+informe. No se guardan las notas que faltaron.
+
+Lo que no se ha comprobado: el intento se ha probado dando al evaluador acordes
+ya reconocidos, no con audio pasando por el detector.

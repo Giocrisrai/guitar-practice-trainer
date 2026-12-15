@@ -1,9 +1,11 @@
-import { nombreDeMidi } from "./presentacionEjercicio";
-import type { InformeCambiosServidor } from "./tiposEjercicio";
+import { nombreDeMidi, textoDeIntentoDeCambios } from "./presentacionEjercicio";
+import type { InformeCambiosServidor, IntentoDeCambiosAnterior } from "./tiposEjercicio";
 
 interface Props {
   informe: InformeCambiosServidor;
   onReiniciar: () => void;
+  /** Las veces anteriores que se terminó este mismo ejercicio. Se listan, sin juzgar. */
+  anteriores?: IntentoDeCambiosAnterior[];
 }
 
 /**
@@ -17,7 +19,7 @@ interface Props {
  * instantáneamente, así que en ese caso no se muestra ninguna cifra en vez de un
  * «0,00 s» que sería una mentira halagadora.
  */
-export function InformeCambios({ informe, onReiniciar }: Props) {
+export function InformeCambios({ informe, onReiniciar, anteriores = [] }: Props) {
   const total = informe.acordes.length;
   const medio = informe.tiempo_medio_de_cambio_s;
   const lento = informe.cambio_mas_lento_s;
@@ -37,6 +39,18 @@ export function InformeCambios({ informe, onReiniciar }: Props) {
 
       {lento !== null && (
         <p className="cambio-lento">El más lento te costó {lento.toFixed(2)} s</p>
+      )}
+
+      {anteriores.length > 0 && (
+        <div className="intentos-anteriores">
+          <h3>Las veces anteriores</h3>
+          <ol>
+            {anteriores.map((intento, i) => (
+              // El orden no cambia y no hay otra identidad: son intentos pasados.
+              <li key={i}>{textoDeIntentoDeCambios(intento)}</li>
+            ))}
+          </ol>
+        </div>
       )}
 
       {informe.cuerdas_problematicas.length > 0 && (
