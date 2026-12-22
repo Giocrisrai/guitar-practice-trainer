@@ -12,6 +12,7 @@ unica que esta permitida en una asercion.
 
 import numpy as np
 import pytest
+from scipy.signal import correlate
 
 from nucleo.acompanamiento import (
     MUESTRAS_MAXIMAS,
@@ -63,7 +64,9 @@ def _frecuencia_del_periodo_dominante(
     """
     onda = muestras.astype(np.float64)
     onda = onda - onda.mean()
-    correlacion = np.correlate(onda, onda, mode="full")[onda.size - 1 :]
+    # Por FFT: la suma directa es cuadratica y solo resulta llevadera con la
+    # biblioteca de Apple; en Linux esta funcion tardaba minutos.
+    correlacion = correlate(onda, onda, mode="full", method="fft")[onda.size - 1 :]
     minimo = int(muestreo / 1500.0)
     maximo = int(muestreo / 50.0)
     retardo = minimo + int(np.argmax(correlacion[minimo:maximo]))
