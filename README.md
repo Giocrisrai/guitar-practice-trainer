@@ -1316,8 +1316,33 @@ de otros días: «14 dic — 5 de 8 a la primera, a 60 ppm».
 El diseño está en
 [`2026-12-14-intentos-en-disco-design.md`](docs/superpowers/specs/2026-12-14-intentos-en-disco-design.md).
 
-De la antigua etapa 4 quedan **guardar audio en disco** —que pide una decisión
-tuya de privacidad— y los efectos, los dos sin diseño.
+### Etapa 4j, oírte con efectos
+
+El cable Rocksmith no tiene salida: la guitarra entraba al Mac y no volvía a sonar
+por ningún sitio. Ahora, en la cabecera, **🎧 Oírme** te devuelve lo que tocas por
+los altavoces o auriculares, con uno de tres sonidos —**Limpio**, **Crunch** o
+**Distorsión**— y un volumen.
+
+- **Apagado al arrancar, siempre**, y **solo con el cable**: con el micrófono, los
+  altavoces se colarían en él y acoplaría. Si la entrada deja de ser el cable con
+  el monitoreo encendido, se calla al momento y lo dice.
+- **El análisis no oye los efectos.** El detector sigue mirando la señal seca.
+- **Sin reverb**: en Python, dentro de la llamada de salida, costaría tirones.
+- Lo que cuesta cada llamada de salida, medido con la distorsión: **26 µs de
+  mediana y 59 µs en el percentil 99**, de un presupuesto de 5,3 ms.
+- **La latencia total no está medida**, y es lo que decide si sirve. Sobre el
+  papel, unos 40 ms: el cable, el bloque de entrada (10,7 ms), el colchón entre
+  los dos relojes (10,7 ms) y la salida del Mac.
+- **Nadie ha oído los sonidos.** Están hechos con números (ganancia, filtros,
+  saturación `tanh`), no con oído.
+
+Lo que hace falta de ti: encenderlo con el cable y auriculares, y decir si la
+latencia deja tocar y si los sonidos valen. El diseño, con sus siete decisiones
+sin acordar, está en
+[`2026-12-22-oirte-con-efectos-design.md`](docs/superpowers/specs/2026-12-22-oirte-con-efectos-design.md).
+
+De la antigua etapa 4 queda **guardar audio en disco**, que pide una decisión
+tuya de privacidad y sigue sin diseño.
 
 ## Licencia
 

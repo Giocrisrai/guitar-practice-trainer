@@ -123,6 +123,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         uvicorn.run(app, host="127.0.0.1", port=argumentos.puerto, log_level="warning")
     finally:
+        app.state.monitor.apagar()
         app.state.practica.detener()
         if app.state.escritor_del_historial is not None:
             app.state.escritor_del_historial.detener()

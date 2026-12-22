@@ -38,6 +38,17 @@ body {
   padding-bottom: 12px; border-bottom: 1px solid var(--borde);
 }
 .titulo { font-weight: 600; letter-spacing: 0.02em; }
+
+/* Oírme (etapa 4j): a la derecha de los módulos, en la misma fila si cabe. */
+.oirme { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+.oirme-control select { font-size: 14px; padding: 4px 6px; border-radius: 6px; }
+.oirme-control input[type="range"] { width: 96px; accent-color: var(--afinada); }
+.oirme-nota { color: var(--desviada); font-size: 13px; }
+/* Para lectores de pantalla: la etiqueta existe, pero no se ve. */
+.oculto {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
 .modulos { display: flex; flex-wrap: wrap; gap: 8px; }
 .modulo {
   background: var(--panel); color: var(--texto); border: 1px solid var(--borde);

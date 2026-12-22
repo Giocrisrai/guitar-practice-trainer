@@ -4,6 +4,7 @@ import { Afinador } from "./Afinador";
 import { Canciones } from "./Canciones";
 import { Carril } from "./Carril";
 import { Ejercicios } from "./Ejercicios";
+import { Oirme } from "./Oirme";
 import { Practica } from "./Practica";
 import "./estilos.css";
 import type { Diagnostico, Modulo } from "./tipos";
@@ -106,6 +107,7 @@ export function App() {
             </button>
           ))}
         </nav>
+        <Oirme />
       </header>
 
       {problema && (

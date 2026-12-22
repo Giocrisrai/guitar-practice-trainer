@@ -27,7 +27,9 @@ from nucleo.analisis.pipeline import ResultadoAnalisis
 from nucleo.ejercicios.generadores.acordes import DIGITACIONES, acorde_de_clave
 from nucleo.ejercicios.generadores.comun import DIRECCIONES
 from nucleo.ejercicios.teoria import ACORDES, ESCALAS, INTERVALOS
+from nucleo.efectos import SONIDOS
 from nucleo.historial.registro import huella_de_la_pieza
+from nucleo.monitor import MOTIVO_SIN_CABLE, Monitor
 from nucleo.piezas.desde_ejercicio import pieza_desde_ejercicio
 from nucleo.piezas.estudio import PlanDePasada
 from nucleo.piezas.lectores import importar, pistas_de_archivo
@@ -205,6 +207,7 @@ def crear_app(
     carpeta_canciones: Path | None = None,
     anfitriones: set[str] | None = None,
     ruta_historial: Path | None = None,
+    monitor: Monitor | None = None,
 ) -> FastAPI:
     """Construye la aplicación alrededor de una sesión ya creada.
 
@@ -219,6 +222,10 @@ def crear_app(
     ruta, el comportamiento es el de la etapa 3 -el historial dura lo que dure el
     servidor- y ninguna prueba toca el disco. Es el mismo reparto que
     `carpeta_canciones`, y por la misma razón.
+
+    `monitor` es lo que te devuelve la guitarra por los altavoces (etapa 4j).
+    Sin él se construye uno sobre la sesión; las pruebas pasan uno con una salida
+    falsa, porque el de verdad abre un flujo de `sounddevice` al encenderse.
 
     `anfitriones` son los nombres por los que se admite que llamen al servidor
     (`ANFITRIONES_LOCALES` si no se dice otra cosa); ver `guardia_de_peticiones`.
@@ -235,6 +242,11 @@ def crear_app(
     app.state.sesion = sesion
     app.state.ruta_config = config_modulo.RUTA_POR_DEFECTO
     app.state.practica = practica or SesionPractica(sesion)
+    # Apagado al arrancar, siempre (spec 2026-12-22, decision 1). Solo se
+    # enciende con el cable (decision 2): la sesion es quien sabe si lo es.
+    app.state.monitor = monitor or Monitor(
+        sesion.leer_desde, lambda: bool(getattr(sesion, "entrada_es_el_cable", False))
+    )
     # El escritor del historial se arranca AQUI y no en `SesionCarril`, por lo
     # mismo que el carril se inyecta. Y solo si hay ruta: ver `ruta_historial` en
     # el docstring, que explica por que guardar hay que pedirlo.
@@ -1091,6 +1103,55 @@ def crear_app(
                 f"'volumen' se pide con un numero de 0 a 1, y me has mandado {valor!r}"
             )
         return float(valor)
+
+    @app.get("/api/monitor")
+    def leer_monitor() -> dict:
+        """Si te estás oyendo, con qué sonido y a qué volumen."""
+        return app.state.monitor.estado()
+
+    @app.post("/api/monitor")
+    def ajustar_monitor(datos: dict = Body(...)) -> dict:
+        """Encender o apagar el oírte, el sonido y el volumen. Los tres opcionales.
+
+        Como en el fondo, **todo se comprueba ANTES de tocar nada**: un pedido con
+        un sonido que no existe no deja el monitor encendido a medias. Encender
+        sin el cable, o sin salida de audio, es un 409 con el motivo escrito para
+        el usuario: la petición está bien hecha, es el momento el que no deja.
+        """
+        try:
+            encendido = (
+                _encendido_pedido(datos["encendido"]) if "encendido" in datos else None
+            )
+            volumen = _volumen_pedido(datos["volumen"]) if "volumen" in datos else None
+            if volumen is not None and not 0.0 <= volumen <= 1.0:
+                raise ValueError(f"'volumen' va de 0 a 1, y me has mandado {volumen}")
+            sonido = datos.get("sonido")
+            if sonido is not None and sonido not in SONIDOS:
+                raise ValueError(
+                    f"No hay un sonido {sonido!r}. Los que hay: {', '.join(SONIDOS)}"
+                )
+        except (TypeError, ValueError) as error:
+            raise HTTPException(status_code=400, detail=str(error))
+        monitor = app.state.monitor
+        if sonido is not None:
+            monitor.elegir_sonido(sonido)
+        if volumen is not None:
+            monitor.ajustar_volumen(volumen)
+        if encendido is True:
+            exito, motivo = monitor.encender()
+            if not exito:
+                raise HTTPException(
+                    status_code=409,
+                    detail=(
+                        "Solo puedes oírte con el cable Rocksmith: con el micrófono, "
+                        "los altavoces se colarían en él y acoplaría."
+                        if motivo == MOTIVO_SIN_CABLE
+                        else f"No se pudo abrir la salida de audio: {motivo}"
+                    ),
+                )
+        elif encendido is False:
+            monitor.apagar()
+        return monitor.estado()
 
     @app.post("/api/piezas/acompanamiento")
     def ajustar_acompanamiento(datos: dict = Body(...)) -> dict:
