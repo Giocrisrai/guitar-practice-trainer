@@ -70,7 +70,7 @@ def generar_lectura(
     donde = f"en la cuerda {cuerda}" if cuerda is not None else "en cualquier cuerda"
     return Ejercicio(
         clave=f"lectura_{cuerda or 'todas'}_{traste_minimo}_{traste_maximo}",
-        nombre=f"Lectura del mastil {donde}",
+        nombre=f"Lectura del mástil {donde}",
         descripcion=(
             f"{repeticiones} notas para encontrar {donde}, entre los trastes "
             f"{traste_minimo} y {traste_maximo}."

@@ -8,7 +8,7 @@ Free, open-source guitar practice software for macOS: plug in a Rocksmith Real T
 ![React 19](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)
 ![macOS](https://img.shields.io/badge/platform-macOS-lightgrey?style=flat-square&logo=apple)
 
-![Demo: the tuner follows the notes live, then the play-along lane scrolls the piece string by string](docs/media/demo.webp)
+![Demo: the tuner follows the notes live, then the play-along lane scrolls the piece and marks each note, and the written view follows in tablature and staff](docs/media/demo.webp)
 
 *Recorded with the digital twin: a synthetic guitarist plays into the input where the cable would go, so no guitar or microphone was involved.*
 

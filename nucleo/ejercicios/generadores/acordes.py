@@ -115,7 +115,7 @@ def generar_cambios(
         nombre=f"Cambios: {nombres}",
         descripcion=(
             f"{len(acordes)} acordes alternando {nombres}, a {tempo} pulsos por "
-            f"minuto. Se mide si el acorde suena completo y cuanto tardas en cambiar."
+            f"minuto. Se mide si el acorde suena completo y cuánto tardas en cambiar."
         ),
         notas=(),
         acordes=acordes,

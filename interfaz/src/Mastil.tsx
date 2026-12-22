@@ -74,7 +74,9 @@ export function Mastil({
       ))}
       <div className="numeros">
         {Array.from({ length: trastes + 1 }, (_, traste) => (
-          <span key={traste} className="numero">
+          // Misma rejilla que las celdas, cuerda al aire incluida: si no, cada
+          // número cae sobre el traste vecino.
+          <span key={traste} className={"numero" + (traste === 0 ? " al-aire" : "")}>
             {TRASTES_CON_MARCA.includes(traste) ? traste : ""}
           </span>
         ))}

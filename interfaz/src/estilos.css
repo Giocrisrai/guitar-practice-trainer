@@ -123,10 +123,11 @@ body {
 .traste.tenue { background: color-mix(in srgb, var(--afinada) 28%, transparent); }
 .nota-objetivo { color: var(--tenue); font-size: 13px; margin: 0 0 8px; }
 .numeros { display: flex; gap: 2px; padding-left: 22px; width: max-content; min-width: 100%; }
-.numero { flex: 1 0 20px; min-width: 20px; text-align: right; color: var(--tenue); font-size: 12px; }
+.numero { flex: 1 0 20px; min-width: 20px; text-align: center; color: var(--tenue); font-size: 12px; }
+.numero.al-aire { flex: 0 0 14px; min-width: 14px; }
 
 .barra-estado {
-  display: flex; align-items: center; gap: 20px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px;
   padding-top: 12px; border-top: 1px solid var(--borde);
   color: var(--tenue); font-size: 13px; font-variant-numeric: tabular-nums;
 }
@@ -243,7 +244,6 @@ body {
 
 /* --- Vista escrita --- */
 .conmutador-vista { display: flex; gap: 8px; margin: 8px 0; }
-.conmutador-vista button[aria-pressed="true"] { border-color: var(--acento, currentColor); font-weight: 600; }
 .vista-escrita { display: flex; flex-wrap: wrap; gap: 16px; margin: 12px 0; }
 .compas-escrito {
   background: #12161b; border: 1px solid var(--borde); border-radius: 8px; padding: 8px;
@@ -611,14 +611,15 @@ body {
 .alcance-practica { color: #9aa1ab; font-size: 13px; max-width: 65ch; }
 
 .tempos-practica { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
-.tempos-practica button, .boton-practica {
+.tempos-practica button, .boton-practica, .conmutador-vista button {
   background: var(--panel); color: var(--texto); border: 1px solid var(--borde);
   border-radius: 8px; padding: 8px 14px; cursor: pointer; font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
-.tempos-practica button[aria-pressed="true"] { border-color: var(--afinada); font-weight: 600; }
-.tempos-practica button:hover, .boton-practica:hover { border-color: var(--tenue); }
-.practica button:focus-visible { outline: 2px solid var(--afinada); outline-offset: 2px; }
+.tempos-practica button[aria-pressed="true"],
+.conmutador-vista button[aria-pressed="true"] { border-color: var(--afinada); font-weight: 600; }
+.tempos-practica button:hover, .boton-practica:hover, .conmutador-vista button:hover { border-color: var(--tenue); }
+.practica button:focus-visible, .conmutador-vista button:focus-visible { outline: 2px solid var(--afinada); outline-offset: 2px; }
 
 .tramo-propuesto { margin: 0; font-size: 28px; font-weight: 600; text-wrap: balance; }
 .motivo-propuesta { margin: 8px 0 16px; max-width: 65ch; font-variant-numeric: tabular-nums; }

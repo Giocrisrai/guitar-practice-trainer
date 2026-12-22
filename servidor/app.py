@@ -657,7 +657,7 @@ def crear_app(
             {
                 "clave": "escala",
                 "nombre": "Escalas",
-                "descripcion": "Una escala en una posicion del mastil",
+                "descripcion": "Una escala en una posición del mástil",
                 "tipos": list(ESCALAS),
                 "parametros": ["raiz_midi", "tipo", "traste_minimo", "traste_maximo", "tempo", "direccion"],
             },
@@ -671,13 +671,13 @@ def crear_app(
             {
                 "clave": "intervalo",
                 "nombre": "Intervalos",
-                "descripcion": "Suena una nota y tocas la que esta al intervalo pedido",
+                "descripcion": "Suena una nota y tocas la que está al intervalo pedido",
                 "tipos": sorted(INTERVALOS, key=INTERVALOS.get),
                 "parametros": ["intervalo", "traste_minimo", "traste_maximo", "tempo", "repeticiones"],
             },
             {
                 "clave": "lectura",
-                "nombre": "Lectura del mastil",
+                "nombre": "Lectura del mástil",
                 "descripcion": "Se nombra una nota y tienes que encontrarla",
                 "tipos": [],
                 "parametros": ["cuerda", "traste_minimo", "traste_maximo", "tempo", "repeticiones"],
@@ -685,7 +685,7 @@ def crear_app(
             {
                 "clave": "eco",
                 "nombre": "Eco: toca lo que suena",
-                "descripcion": "Suena una nota y la buscas en el mastil, sin verla escrita",
+                "descripcion": "Suena una nota y la buscas en el mástil, sin verla escrita",
                 "tipos": [],
                 "parametros": ["cuerda", "traste_minimo", "traste_maximo", "tempo", "repeticiones"],
                 # En el carril las notas vienen escritas: ahi este ejercicio
@@ -695,7 +695,7 @@ def crear_app(
             {
                 "clave": "cambios",
                 "nombre": "Cambios de acorde",
-                "descripcion": "Alterna acordes y mide cuanto tardas en cambiar",
+                "descripcion": "Alterna acordes y mide cuánto tardas en cambiar",
                 "tipos": sorted(DIGITACIONES),
                 "parametros": ["claves", "repeticiones", "tempo"],
             },

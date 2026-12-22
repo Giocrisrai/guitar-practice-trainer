@@ -145,7 +145,7 @@ def pieza_de_demostracion(tempo: int = 92) -> Pieza:
         secciones.append(Seccion(nombre=nombre, inicio_pulsos=float(indice * 12)))
         midis.extend(frase)
     return Pieza(
-        nombre="Demostracion del gemelo",
+        nombre="Demostración del gemelo",
         perfil=PERFIL,
         tempo=tempo,
         compas=(4, 4),
