@@ -5,6 +5,7 @@ __pycache__/
 venv/
 node_modules/
 dist/
+motor/target/
 .pnpm-store/
 .pytest_cache/
 config_local.json

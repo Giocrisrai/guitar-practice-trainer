@@ -27,7 +27,7 @@ from nucleo.analisis.pipeline import ResultadoAnalisis
 from nucleo.ejercicios.generadores.acordes import DIGITACIONES, acorde_de_clave
 from nucleo.ejercicios.generadores.comun import DIRECCIONES
 from nucleo.ejercicios.teoria import ACORDES, ESCALAS, INTERVALOS
-from nucleo.efectos import SONIDOS
+from nucleo.motor import nombres_de_sonidos
 from nucleo.historial.registro import huella_de_la_pieza
 from nucleo.monitor import MOTIVO_SIN_CABLE, Monitor
 from nucleo.piezas.desde_ejercicio import pieza_desde_ejercicio
@@ -1126,9 +1126,9 @@ def crear_app(
             if volumen is not None and not 0.0 <= volumen <= 1.0:
                 raise ValueError(f"'volumen' va de 0 a 1, y me has mandado {volumen}")
             sonido = datos.get("sonido")
-            if sonido is not None and sonido not in SONIDOS:
+            if sonido is not None and sonido not in nombres_de_sonidos():
                 raise ValueError(
-                    f"No hay un sonido {sonido!r}. Los que hay: {', '.join(SONIDOS)}"
+                    f"No hay un sonido {sonido!r}. Los que hay: {', '.join(nombres_de_sonidos())}"
                 )
         except (TypeError, ValueError) as error:
             raise HTTPException(status_code=400, detail=str(error))

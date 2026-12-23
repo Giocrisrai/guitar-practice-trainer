@@ -210,6 +210,8 @@ body {
   background: #12161b; border: 1px solid var(--borde); border-radius: 10px;
 }
 
+.lienzo-carril:fullscreen { height: 100vh; border: 0; border-radius: 0; }
+
 /* Los mandos, debajo del carril y en una sola fila que se parte sola: ocupaban
    250 px de alto antes de llegar al carril. */
 .controles-estudio {

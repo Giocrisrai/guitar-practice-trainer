@@ -76,6 +76,10 @@ def construir_aplicacion(
     return app, sesion
 
 
+# Cada cuanto puede cambiar Python de hilo. Muy por debajo de un bloque de audio.
+TURNO_DE_HILOS_S = 0.0005
+
+
 def main(argv: list[str] | None = None) -> int:
     """Arranca el servidor. Devuelve el código de salida del proceso."""
     analizador = argparse.ArgumentParser(
@@ -99,6 +103,11 @@ def main(argv: list[str] | None = None) -> int:
         print("Falta la interfaz compilada.")
         print("Ejecuta:  cd interfaz && pnpm install && pnpm build")
         return 1
+
+    # Las llamadas de audio son hilos que necesitan el GIL cada 5,3 ms, y Python solo
+    # lo reparte cada 5 ms si otro hilo lo esta usando. Medido con un hilo ocupado: la
+    # espera mediana baja de 6,4 a 0,8 ms y la peor de 13,6 a 1,5 ms.
+    sys.setswitchinterval(TURNO_DE_HILOS_S)
 
     import uvicorn
 

@@ -22,7 +22,8 @@ def test_empieza_apagado_y_en_limpio():
     estado = http.get("/api/monitor").json()
     assert estado["encendido"] is False
     assert estado["sonido"] == "limpio"
-    assert [s["clave"] for s in estado["sonidos"]] == ["limpio", "crunch", "distorsion"]
+    # Los del motor en Rust van detras y solo si esta compilado.
+    assert [s["clave"] for s in estado["sonidos"]][:3] == ["limpio", "crunch", "distorsion"]
 
 
 def test_encender_con_sonido_y_volumen_de_una_vez():

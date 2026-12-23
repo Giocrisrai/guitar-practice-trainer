@@ -24,6 +24,7 @@ import {
 } from "./efectosCarril";
 import { ControlesEstudio } from "./ControlesEstudio";
 import { SelectorDeAcordes } from "./SelectorDeAcordes";
+import type { Escenario } from "./escenario3d";
 import type { PerfilAfinacion } from "./tipos";
 import type { FamiliaEjercicio } from "./tiposEjercicio";
 import type { EstadoEstudio } from "./tiposEstudio";
@@ -715,6 +716,34 @@ function ResumenCarril({ pieza, estado }: { pieza: Pieza; estado: EstadoEstudio 
   );
 }
 
+/** Las tres formas de ver la misma pasada. Los datos y el reloj son los mismos. */
+type Vista = "3d" | "carril" | "escrita";
+
+const CLAVE_VISTA = "carril.vista";
+
+/** jsdom y algunos navegadores no tienen WebGL2: ahí el 3D ni se ofrece. */
+const HAY_3D = typeof WebGL2RenderingContext !== "undefined";
+
+/** La última vista elegida; si no hay, el escenario donde se pueda. Leer el
+ * almacenamiento puede lanzar (ventana privada), y eso no puede tumbar el carril. */
+function vistaInicial(): Vista {
+  if (!HAY_3D) return "carril";
+  try {
+    return window.localStorage.getItem(CLAVE_VISTA) === "carril" ? "carril" : "3d";
+  } catch {
+    return "3d";
+  }
+}
+
+function guardarVista(vista: Vista): void {
+  if (vista === "escrita") return;
+  try {
+    window.localStorage.setItem(CLAVE_VISTA, vista);
+  } catch {
+    // Sin almacenamiento, la preferencia dura lo que la página.
+  }
+}
+
 interface PropiedadesCarril {
   /**
    * Una pieza que YA viene elegida de otra pantalla: hoy, la canción y la pista
@@ -763,7 +792,13 @@ export function Carril({ peticion = null }: PropiedadesCarril) {
    */
   const [acordesElegidos, setAcordesElegidos] = useState<string[]>([]);
   // Carril para tocar a tempo; escrita para leer la pieza y repasar lo tocado.
-  const [vista, setVista] = useState<"carril" | "escrita">("carril");
+  const [vista, setVista] = useState<Vista>(vistaInicial);
+  const [avisoVista, setAvisoVista] = useState<string | null>(null);
+  const elegirVista = (elegida: Vista) => {
+    setAvisoVista(null);
+    setVista(elegida);
+    guardarVista(elegida);
+  };
   // El informe de la pasada, tal como estaba al pedirlo: es una foto, no se
   // actualiza solo. Lleva el arranque de la pieza que lo pidió, y solo se enseña
   // mientras sea la que está en pantalla: así no sale encima de la siguiente.
@@ -872,7 +907,7 @@ export function Carril({ peticion = null }: PropiedadesCarril) {
   }, [pieza]);
 
   const completado = estado?.completado === true;
-  const dibujando = pieza !== null && !completado && vista === "carril";
+  const dibujando = pieza !== null && !completado && vista !== "escrita";
 
   useEffect(() => {
     if (!dibujando || pieza === null) return;
@@ -900,6 +935,21 @@ export function Carril({ peticion = null }: PropiedadesCarril) {
      * sesenta veces por segundo para dibujar un anillo. Es la misma razón por la
      * que el instante no vive en el estado.
      */
+    let escenario: Escenario | null = null;
+    let desmontado = false;
+    if (vista === "3d") {
+      // Aparte y solo cuando hace falta: three.js pesa mas que el resto junto.
+      import("./escenario3d")
+        .then(({ crearEscenario }) => {
+          if (!desmontado) escenario = crearEscenario(lienzo);
+        })
+        .catch(() => {
+          if (desmontado) return;
+          setAvisoVista("Este navegador no pudo abrir el escenario 3D. Se muestra el carril plano.");
+          setVista("carril");
+        });
+    }
+
     let impactos: Impacto[] = [];
     const acusadas = new Set<number>();
     let sembrado = false;
@@ -910,8 +960,8 @@ export function Carril({ peticion = null }: PropiedadesCarril) {
     // al reloj: no hace falta -ni debe- consultar el tiempo otra vez aquí.
     let cuadro = requestAnimationFrame(function dibujar(ahoraLocal: number) {
       cuadro = requestAnimationFrame(dibujar);
-      const preparado = prepararLienzo(lienzo);
-      if (preparado === null) return;
+      const preparado = vista === "3d" ? null : prepararLienzo(lienzo);
+      if (vista === "3d" ? escenario === null : preparado === null) return;
       const instanteS = instante(ahoraLocal);
       // Los impactos van con el reloj de PANTALLA: el de la pasada se congela en
       // la cuenta atras y los dejaba encendidos hasta que volvia a correr.
@@ -956,6 +1006,14 @@ export function Carril({ peticion = null }: PropiedadesCarril) {
       }
       impactos = impactosVivos(impactos, relojPantallaS);
 
+      if (escenario !== null) {
+        escenario.pintar({
+          pieza, estado, tempo: tempoParaDibujar(pieza, estado), cuerdas, instanteS,
+          indices, impactos, movimientoReducido, relojPantallaS, enMarcha,
+        });
+        return;
+      }
+      if (preparado === null) return;
       pintarCuadro(
         preparado.contexto,
         { ancho: preparado.ancho, alto: preparado.alto, cuerdas },
@@ -972,8 +1030,12 @@ export function Carril({ peticion = null }: PropiedadesCarril) {
 
     // Un bucle que sobrevive al componente sigue dibujando sobre un canvas que
     // ya no está en el documento.
-    return () => cancelAnimationFrame(cuadro);
-  }, [dibujando, pieza, cuerdas, indices, instante]);
+    return () => {
+      desmontado = true;
+      cancelAnimationFrame(cuadro);
+      escenario?.destruir();
+    };
+  }, [dibujando, pieza, cuerdas, indices, instante, vista]);
 
   if (pieza === null) {
     // Mientras el POST de una pieza pedida fuera está en vuelo no se ofrece el
@@ -1122,20 +1184,32 @@ export function Carril({ peticion = null }: PropiedadesCarril) {
       {error !== null && <p className="error-ejercicio">{error}</p>}
 
       <div className="conmutador-vista" role="group" aria-label="Vista">
-        <button type="button" aria-pressed={vista === "carril"} onClick={() => setVista("carril")}>
+        {HAY_3D && (
+          <button type="button" aria-pressed={vista === "3d"} onClick={() => elegirVista("3d")}>
+            Escenario 3D
+          </button>
+        )}
+        <button type="button" aria-pressed={vista === "carril"} onClick={() => elegirVista("carril")}>
           Carril
         </button>
-        <button type="button" aria-pressed={vista === "escrita"} onClick={() => setVista("escrita")}>
+        <button type="button" aria-pressed={vista === "escrita"} onClick={() => elegirVista("escrita")}>
           Tablatura y pentagrama
         </button>
+        {dibujando && document.fullscreenEnabled && (
+          <button type="button" onClick={() => void lienzoRef.current?.requestFullscreen().catch(() => {})}>
+            Pantalla completa
+          </button>
+        )}
       </div>
+      {avisoVista !== null && <p className="aviso-carril">{avisoVista}</p>}
 
       {vista === "escrita" && (
         <VistaEscrita pieza={pieza} estado={estado} cuerdas={cuerdas} etiquetas={etiquetas} />
       )}
 
       {dibujando && (
-        <canvas className="lienzo-carril" data-testid="lienzo-carril" ref={lienzoRef} />
+        // `key`: un lienzo no puede pasar de 2D a WebGL, asi que cada vista estrena el suyo.
+        <canvas key={vista} className="lienzo-carril" data-testid="lienzo-carril" ref={lienzoRef} />
       )}
 
       {estado !== null && (

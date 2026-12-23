@@ -8,6 +8,8 @@ Free, open-source guitar practice software for macOS: plug in a Rocksmith Real T
 ![React 19](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)
 ![macOS](https://img.shields.io/badge/platform-macOS-lightgrey?style=flat-square&logo=apple)
 
+![3D stage: a chord approaches the attack line through a valley drawn entirely in code](docs/media/escenario-3d.webp)
+
 ![Demo: the tuner follows the notes live, then the play-along lane scrolls the piece and marks each note, and the written view follows in tablature and staff](docs/media/demo.webp)
 
 *Recorded with the digital twin: a synthetic guitarist plays into the input where the cable would go, so no guitar or microphone was involved.*
@@ -16,10 +18,12 @@ Free, open-source guitar practice software for macOS: plug in a Rocksmith Real T
 - **Exercises** (scales, arpeggios, intervals, sight-reading, chord changes) graded on note, intonation and timing.
 - **Ear training you answer on the guitar**: a note sounds, nothing is written, and you find it on the fretboard.
 - **Hear your take back**: each run on the lane is kept in memory (never on disk) so you can listen to it next to the report, whole or bar by bar.
+- **3D stage**: the lane as a night valley generated entirely in code (no models, no textures), where strings vibrate, hits throw sparks and the aurora grows with your streak. The flat lane and the written view are one click away.
+- **Hear yourself through an amp**: clean, crunch and distortion out of the box, plus four amp sounds with delay and reverb from an optional Rust engine.
 - **Play-along lane** for Guitar Pro, MusicXML, MIDI and text-tab files, with bar loops, adjustable tempo and the piece playing in the background.
 - **"What to practice"**: after each run it proposes the bars that went worst.
 
-Python audio core (NumPy/SciPy, FastAPI) and a React 19 interface. Not affiliated with Ubisoft.
+Python audio core (NumPy/SciPy, FastAPI), a dependency-free Rust amp engine and a React 19 interface with three.js. Not affiliated with Ubisoft.
 
 ## Quickstart: try it without a guitar
 
@@ -34,6 +38,14 @@ uv run python -m herramientas.gemelo
 ```
 
 Open `http://127.0.0.1:8420` as soon as the address is printed: the digital twin plays the built-in demo piece for about 30 seconds and you can watch the tuner and the lane react. With the cable plugged in, run `uv run guitarra` instead (it opens the browser for you). Tests: `uv run pytest` and `cd interfaz && pnpm test`.
+
+### Optional: the Rust amp engine
+
+```bash
+cargo build --release --manifest-path motor/Cargo.toml    # Rust 1.67 or newer, no dependencies
+```
+
+Restart the app and the new sounds appear in the "Oírme" (hear yourself) menu. The drive stage runs at 8x oversampling: in the worst audible frequency, the false notes that plain digital distortion adds drop by 37 dB (`cargo test` measures it). The sounds were tuned by measurement, not yet by ear with a real guitar.
 
 ## Documentación (español)
 

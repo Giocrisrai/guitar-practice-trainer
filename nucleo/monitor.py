@@ -25,7 +25,8 @@ from typing import Callable
 
 import numpy as np
 
-from nucleo.efectos import SONIDO_POR_DEFECTO, SONIDOS, CadenaDeEfectos
+from nucleo.efectos import SONIDO_POR_DEFECTO
+from nucleo.motor import crear_cadena, nombres_de_sonidos
 
 FRECUENCIA_MUESTREO = 48000
 
@@ -181,7 +182,7 @@ class Monitor:
         self._candado = threading.Lock()
         self._stream = None
         self._colchon = Colchon()
-        self._cadena = CadenaDeEfectos(SONIDO_POR_DEFECTO, frecuencia_muestreo)
+        self._cadena = crear_cadena(SONIDO_POR_DEFECTO, frecuencia_muestreo)
         self._volumen = VOLUMEN_POR_DEFECTO
         self._total: int | None = None
         self._ultimo_error: str | None = None
@@ -239,7 +240,7 @@ class Monitor:
         La cadena nueva se construye fuera y se cambia de golpe: la llamada de
         salida ve la vieja o la nueva, nunca una a medias.
         """
-        self._cadena = CadenaDeEfectos(clave, self.frecuencia_muestreo)
+        self._cadena = crear_cadena(clave, self.frecuencia_muestreo)
 
     def ajustar_volumen(self, volumen: float) -> None:
         if not 0.0 <= volumen <= 1.0:
@@ -285,7 +286,7 @@ class Monitor:
             "permitido": bool(self._permitido()),
             "callado_por_la_entrada": self._callado_por_la_entrada,
             "sonido": self._cadena.clave,
-            "sonidos": [{"clave": c, "nombre": s.nombre} for c, s in SONIDOS.items()],
+            "sonidos": [{"clave": c, "nombre": n} for c, n in nombres_de_sonidos().items()],
             "volumen": self._volumen,
             "colchon_ms": round(self._colchon.objetivo / self.frecuencia_muestreo * 1000, 1),
             "latencia_salida_ms": latencia_salida,
