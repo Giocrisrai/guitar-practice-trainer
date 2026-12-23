@@ -8,11 +8,13 @@ Free, open-source guitar practice software for macOS: plug in a Rocksmith Real T
 ![React 19](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)
 ![macOS](https://img.shields.io/badge/platform-macOS-lightgrey?style=flat-square&logo=apple)
 
-![3D stage: a chord approaches the attack line through a valley drawn entirely in code](docs/media/escenario-3d.webp)
+[![Watch the one-minute explainer video: the 3D stage with notes approaching the attack line](docs/media/explainer.webp)](https://www.giocrisrai.com/videos/guitar-explainer.mp4)
+
+**[Watch the explainer video](https://www.giocrisrai.com/videos/guitar-explainer.mp4)** (64 s, 1440p, with sound): how it works, a full run judged by the app, and how to try it. The guitarist is synthetic; the hits and misses are the ones the app decided.
 
 ![Demo: the tuner follows the notes live, then the play-along lane scrolls the piece and marks each note, and the written view follows in tablature and staff](docs/media/demo.webp)
 
-*Recorded with the digital twin: a synthetic guitarist plays into the input where the cable would go, so no guitar or microphone was involved.*
+*Both recorded with the digital twin: a synthetic guitarist plays into the input where the cable would go, so no guitar or microphone was involved.*
 
 - **Tuner and fretboard monitor** driven by real-time pitch detection.
 - **Exercises** (scales, arpeggios, intervals, sight-reading, chord changes) graded on note, intonation and timing.
@@ -1117,6 +1119,22 @@ frente a la mas alta de una que NO. El umbral tiene que caer entre las dos, y el
 valor propuesto va en medio. **Si el hueco sale negativo no hay umbral que
 sirva** y lo dice en vez de proponer uno: ahi el problema no es el numero, es la
 medida (`saliencia_de_nota`, en `nucleo/analisis/espectro.py`).
+
+## El video
+
+Se genera entero con código, a 2560x1440 y 60 cuadros por segundo. Primero se graban dos
+pasadas reales de la aplicación con el guitarrista sintético; después el navegador dibuja
+cada cuadro con el mismo escenario 3D, y el sonido pasa por el motor en Rust (hay que
+tenerlo compilado). Necesita `ffmpeg` y un navegador con WebCodecs.
+
+```bash
+uv run python -m herramientas.video.grabar pasadas
+(cd interfaz && pnpm exec vite --port 8430)                    # en otra terminal
+uv run python -m herramientas.video.montar pasadas explainer.mp4
+```
+
+Con los dos últimos en marcha, abre `http://127.0.0.1:8430/video/?tramo=0,1,2` y deja esa
+pestaña a la vista. Con `?tramo=1&ver=13` se dibuja solo ese segundo, para revisarlo.
 
 ## Pruebas
 

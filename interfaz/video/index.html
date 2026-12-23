@@ -1,0 +1,12 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Render del video</title>
+<style>
+  body { margin: 0; background: #0a0e16; color: #ccc; font: 14px system-ui; }
+  #escena { position: absolute; left: -5000px; width: 1280px; height: 720px; }
+  #salida { width: 1280px; height: 720px; display: block; }
+</style>
+<canvas id="escena"></canvas>
+<canvas id="salida" width="2560" height="1440"></canvas>
+<p id="estado">listo</p>
+<script type="module" src="./render.ts"></script>
